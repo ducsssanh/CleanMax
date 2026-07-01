@@ -1,0 +1,1558 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanMax - B?o c?o k? thu?t</title>
+<style>
+@page { size: A4; margin: 18mm 15mm 22mm 15mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #1f2430;
+  line-height: 1.55;
+  font-size: 11.2pt;
+  max-width: 980px;
+  margin: 0 auto;
+  background: #ffffff;
+}
+h1, h2, h3, h4 { color: #18233a; line-height: 1.25; page-break-after: avoid; }
+h1 { font-size: 26pt; margin: 0 0 18px; padding: 28px 0 14px; border-bottom: 3px solid #365486; }
+h2 { font-size: 17pt; margin-top: 28px; padding-bottom: 6px; border-bottom: 1px solid #cfd6e6; }
+h3 { font-size: 13.5pt; margin-top: 20px; }
+h4 { font-size: 12pt; margin-top: 16px; }
+p { margin: 8px 0; }
+a { color: #244f9e; text-decoration: none; }
+blockquote { border-left: 4px solid #365486; margin: 14px 0; padding: 8px 14px; background: #f3f6fc; color: #384150; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; page-break-inside: avoid; }
+th, td { border: 1px solid #c9d1e3; padding: 7px 8px; vertical-align: top; }
+th { background: #eaf0fb; color: #18233a; font-weight: 700; }
+tr:nth-child(even) td { background: #fbfcff; }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9.5pt; color: #25365f; background: #eef2fa; padding: 1px 4px; border-radius: 3px; }
+pre { background: #111827; color: #e5e7eb; padding: 12px 14px; border-radius: 6px; overflow-x: auto; page-break-inside: avoid; }
+pre code { background: transparent; color: inherit; padding: 0; }
+ul, ol { margin-top: 6px; margin-bottom: 10px; }
+li { margin: 3px 0; }
+hr { border: 0; border-top: 1px solid #cfd6e6; margin: 22px 0; }
+strong { color: #111827; }
+@media print {
+  body { max-width: none; }
+  h1 { page-break-before: always; }
+  h1:first-child { page-break-before: avoid; }
+  h2, h3, table, pre { page-break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<h1 id="cleanmax-bao-cao-ky-thuat-ung-dung-android-cleaner">CleanMax: Báo cáo kỹ thuật ứng dụng Android Cleaner</h1>
+<h2 id="thong-tin-nop-bai">Thông tin nộp bài</h2>
+<table>
+<thead>
+<tr>
+<th>Trường thông tin</th>
+<th>Nội dung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sinh viên</td>
+<td>Trần Đức Anh</td>
+</tr>
+<tr>
+<td>MSV</td>
+<td>22025509</td>
+</tr>
+<tr>
+<td>Lớp</td>
+<td>K67I-CN</td>
+</tr>
+<tr>
+<td>Giảng viên hướng dẫn</td>
+<td>TS.Trần Trúc Mai</td>
+</tr>
+<tr>
+<td>Tên đề tài</td>
+<td>Xây dựng ứng dụng Android Cleaner: phân tích, phát hiện rác, xóa file trùng lặp, nén ảnh và lập lịch quét</td>
+</tr>
+<tr>
+<td>Repository</td>
+<td>CleanMax</td>
+</tr>
+</tbody>
+</table>
+<h2 id="tom-tat">Tóm tắt</h2>
+<p>CleanMax là ứng dụng Android Cleaner được xây dựng bằng Kotlin và Jetpack Compose, hướng tới bài toán phân tích và tối ưu dung lượng lưu trữ trên thiết bị Android. Ứng dụng tập trung vào các nhóm chức năng chính: phân tích cây thư mục, phát hiện file rác hệ thống, nhận diện dữ liệu còn sót sau khi gỡ ứng dụng, tìm file trùng lặp bằng hàm băm, nén ảnh JPEG/PNG, lập lịch quét nền bằng WorkManager và ghi nhận lịch sử thao tác vào Room Database.</p>
+<p>Điểm quan trọng của dự án là xử lý đúng mô hình quyền của Android hiện đại. Từ Android 10 trở đi, đặc biệt Android 11 trở lên, quyền truy cập file bị giới hạn mạnh bởi scoped storage. Vì vậy CleanMax không giả định rằng ứng dụng có thể đọc mọi vùng nhớ riêng tư của ứng dụng khác. Thay vào đó, hệ thống xây dựng abstraction <code>StorageScope</code> để biểu diễn phạm vi quét thực tế: toàn bộ shared storage khi được cấp All files access, media-only mode khi chỉ có quyền media, hoặc SAF tree khi người dùng chọn thư mục nâng cao. UI không hiển thị đường dẫn thô phức tạp như <code>/storage/emulated/0</code>, mà chỉ hiển thị trạng thái thân thiện như <code>Full device scan</code>, <code>Limited media scan</code> hoặc <code>Enable full scan</code>.</p>
+<p>Ở giai đoạn phát triển, CleanMax có module debug-only <code>feature-devtools</code> để sinh dữ liệu demo vào shared storage. Module này chỉ được liên kết bằng <code>debugImplementation</code>; bản release sử dụng no-op implementation, bật minify/resource shrink và không chứa chuỗi hay class của dữ liệu demo. Điều này giúp APK nộp bài có thể chạy ngay trong emulator thiếu dữ liệu thật, đồng thời vẫn mô phỏng được quy trình production khi đóng gói release.</p>
+<h2 id="muc-luc">Mục lục</h2>
+<ol>
+<li>Bối cảnh và mục tiêu</li>
+<li>Phạm vi chức năng</li>
+<li>Ràng buộc kỹ thuật của Android</li>
+<li>Công nghệ sử dụng</li>
+<li>Kiến trúc tổng thể</li>
+<li>Mô hình quyền và phạm vi quét</li>
+<li>Thiết kế dữ liệu với Room và DataStore</li>
+<li>Luồng khởi động ứng dụng</li>
+<li>Phân tích từng module chức năng</li>
+<li>Thiết kế UI/UX</li>
+<li>Cơ chế demo data trong môi trường phát triển</li>
+<li>Build, đóng gói và release</li>
+<li>Kiểm thử và đánh giá</li>
+<li>An toàn dữ liệu và bảo mật</li>
+<li>Hạn chế hiện tại</li>
+<li>Hướng phát triển</li>
+<li>Kết luận</li>
+<li>Phụ lục</li>
+<li>Tài liệu tham khảo</li>
+</ol>
+<h2 id="1-boi-canh-va-muc-tieu">1. Bối cảnh và mục tiêu</h2>
+<h3 id="11-boi-canh">1.1 Bối cảnh</h3>
+<p>Thiết bị Android sau một thời gian sử dụng thường phát sinh nhiều loại dữ liệu chiếm dung lượng:</p>
+<ul>
+<li>File log và file tạm do ứng dụng sinh ra.</li>
+<li>Thư mục cache, thumbnail, backup tạm.</li>
+<li>File tải xuống hoặc media bị trùng lặp.</li>
+<li>Ảnh có kích thước lớn nhưng chưa được nén tối ưu.</li>
+<li>Dữ liệu ứng dụng còn sót lại sau khi gỡ cài đặt, đặc biệt ở các vùng shared storage như <code>Android/data</code> hoặc <code>Android/media</code>.</li>
+</ul>
+<p>Bản kế hoạch ban đầu của đề tài mô tả một Android Cleaner có nhiều công cụ: <code>CorpseFinder</code>, <code>SystemCleaner</code>, <code>AppCleaner</code>, <code>Deduplicator</code>, <code>Analyzer</code>, <code>Squeezer</code>, <code>Scheduler</code> và <code>Hibernator</code>. Trong implementation hiện tại, CleanMax hiện thực hóa các phần cốt lõi phù hợp với quyền truy cập của một ứng dụng Android thông thường: scan shared storage, nhận diện rác theo rule, tìm file trùng lặp, nén ảnh, lập lịch scan-only, dashboard thống kê, onboarding quyền, và module dev-only để sinh dữ liệu test.</p>
+<h3 id="12-muc-tieu-san-pham">1.2 Mục tiêu sản phẩm</h3>
+<p>CleanMax hướng tới các mục tiêu sau:</p>
+<table>
+<thead>
+<tr>
+<th>Mục tiêu</th>
+<th>Mô tả</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dễ cài đặt</td>
+<td>Người dùng tải APK về, cài đặt và mở app, sau đó được hướng dẫn cấp quyền cần thiết.</td>
+</tr>
+<tr>
+<td>Dễ sử dụng</td>
+<td>UI không yêu cầu nhập raw path phức tạp. Người dùng chỉ cần chọn công cụ và bấm scan.</td>
+</tr>
+<tr>
+<td>Có kiểm soát</td>
+<td>Các thao tác xóa/nén có màn xác nhận, tránh xóa nhầm.</td>
+</tr>
+<tr>
+<td>Tôn trọng giới hạn Android</td>
+<td>Không hứa quét private sandbox của app khác khi không có root/system privilege.</td>
+</tr>
+<tr>
+<td>Module hóa</td>
+<td>Mỗi nhóm chức năng nằm trong module Gradle riêng, dễ mở rộng hoặc thay thế.</td>
+</tr>
+<tr>
+<td>Có khả năng demo</td>
+<td>Debug APK có nút sinh dữ liệu demo để kiểm thử trong emulator.</td>
+</tr>
+<tr>
+<td>Sẵn sàng release hơn</td>
+<td>Release APK loại bỏ devtools, bật R8 minify và resource shrinking.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="13-muc-tieu-ky-thuat">1.3 Mục tiêu kỹ thuật</h3>
+<p>Từ góc nhìn kỹ thuật, dự án đặt ra các yêu cầu:</p>
+<ul>
+<li>Áp dụng Kotlin coroutine để chạy scan, hash, xóa, nén ảnh trên <code>Dispatchers.IO</code>.</li>
+<li>Tách domain model, scanner, database và feature module để giảm coupling.</li>
+<li>Dùng Hilt Dependency Injection để quản lý object graph.</li>
+<li>Dùng Room để lưu rule, log và cấu hình scheduler.</li>
+<li>Dùng DataStore để lưu setting nhẹ như onboarding và SAF tree URI.</li>
+<li>Dùng Jetpack Compose + Navigation Compose cho UI.</li>
+<li>Dùng WorkManager cho tác vụ scan định kỳ.</li>
+<li>Dùng MediaStore khi chỉ có quyền media access.</li>
+<li>Dùng abstraction <code>StorageScope</code> để không leak raw path ra UI.</li>
+</ul>
+<h2 id="2-pham-vi-chuc-nang">2. Phạm vi chức năng</h2>
+<h3 id="21-cac-chuc-nang-a-trien-khai">2.1 Các chức năng đã triển khai</h3>
+<table>
+<thead>
+<tr>
+<th>Nhóm chức năng</th>
+<th style="text-align: right;">Trạng thái</th>
+<th>Mô tả implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dashboard</td>
+<td style="text-align: right;">Hoàn thành mức demo/production-ready cơ bản</td>
+<td>Hiển thị trạng thái quyền, số liệu scan gần nhất và recent logs từ Room.</td>
+</tr>
+<tr>
+<td>Permission onboarding</td>
+<td style="text-align: right;">Hoàn thành</td>
+<td>First-run dialog hướng dẫn bật full scan hoặc limited mode.</td>
+</tr>
+<tr>
+<td>Permission Center</td>
+<td style="text-align: right;">Hoàn thành</td>
+<td>Hiển thị trạng thái storage/media/notification/SAF, cung cấp CTA cấp quyền.</td>
+</tr>
+<tr>
+<td>Analyzer</td>
+<td style="text-align: right;">Hoàn thành</td>
+<td>Quét đệ quy cây thư mục, tính size file/folder, sort giảm dần, hỗ trợ xóa mục đã chọn.</td>
+</tr>
+<tr>
+<td>SystemCleaner</td>
+<td style="text-align: right;">Hoàn thành</td>
+<td>Match file rác bằng regex rule trong Room, phát hiện folder rỗng, xóa có confirm.</td>
+</tr>
+<tr>
+<td>CorpseFinder</td>
+<td style="text-align: right;">Hoàn thành mức demo</td>
+<td>So sánh thư mục package trong <code>Android/data</code> và <code>Android/media</code> với package đã cài.</td>
+</tr>
+<tr>
+<td>Duplicate Finder</td>
+<td style="text-align: right;">Hoàn thành</td>
+<td>Group theo size, xác nhận bằng SHA-256, giữ file mới nhất, xóa bản sao.</td>
+</tr>
+<tr>
+<td>Squeezer</td>
+<td style="text-align: right;">Hoàn thành</td>
+<td>Tìm JPEG/PNG, decode bitmap, giảm kích thước lớn, nén theo quality, preserve EXIF cho JPEG.</td>
+</tr>
+<tr>
+<td>Scheduler</td>
+<td style="text-align: right;">Hoàn thành mức scan-only</td>
+<td>WorkManager periodic worker scan Downloads và gửi notification nếu có quyền.</td>
+</tr>
+<tr>
+<td>AppCleaner/Hibernator</td>
+<td style="text-align: right;">Mức điều hướng demo</td>
+<td>Màn hình extension hướng người dùng tới App Info/Usage Access/Battery Optimization.</td>
+</tr>
+<tr>
+<td>Dev demo data</td>
+<td style="text-align: right;">Hoàn thành debug-only</td>
+<td>Module <code>feature-devtools</code> sinh dữ liệu test dưới shared storage.</td>
+</tr>
+<tr>
+<td>Release hardening</td>
+<td style="text-align: right;">Hoàn thành cơ bản</td>
+<td><code>minifyEnabled</code>, <code>shrinkResources</code>, release no-op devtools binding.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-cac-chuc-nang-nam-ngoai-pham-vi-hien-tai">2.2 Các chức năng nằm ngoài phạm vi hiện tại</h3>
+<p>Một số ý tưởng trong bản kế hoạch ban đầu chưa triển khai đầy đủ vì yêu cầu đặc quyền cao hoặc cần thêm thời gian:</p>
+<ul>
+<li>Root shell hoặc Shizuku để xóa vùng <code>/data/data</code>, Dalvik cache hoặc private sandbox.</li>
+<li>Accessibility Service để tự động thao tác Clear Cache trong App Info.</li>
+<li>StorageStatsManager để đo dung lượng từng app ở private storage.</li>
+<li>ClutterDB lớn với hàng nghìn package thực tế.</li>
+<li>SAF DocumentFile full implementation cho scan/xóa mọi tree URI.</li>
+<li>UI preview ảnh nâng cao bằng Coil.</li>
+<li>Telemetry hoặc benchmark scan trên thiết bị thật nhiều hãng.</li>
+</ul>
+<p>Phần báo cáo này tập trung vào phiên bản CleanMax hiện tại, đồng thời nêu rõ hướng mở rộng cho các phần còn lại.</p>
+<h2 id="3-rang-buoc-ky-thuat-cua-android">3. Ràng buộc kỹ thuật của Android</h2>
+<h3 id="31-scoped-storage-va-quyen-truy-cap-file">3.1 Scoped storage và quyền truy cập file</h3>
+<p>Android hiện đại giới hạn mạnh quyền truy cập file để bảo vệ dữ liệu người dùng. Ứng dụng thông thường không thể tự do đọc private data của ứng dụng khác. Có ba cấp truy cập chính:</p>
+<table>
+<thead>
+<tr>
+<th>Cấp truy cập</th>
+<th>Điều kiện</th>
+<th>Khả năng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Media permissions</td>
+<td><code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_VIDEO</code> trên Android 13+</td>
+<td>Đọc media collection qua MediaStore hoặc file path khả dụng.</td>
+</tr>
+<tr>
+<td>All files access</td>
+<td><code>MANAGE_EXTERNAL_STORAGE</code> và user bật trong system settings</td>
+<td>Đọc/ghi phần lớn shared storage như <code>/storage/emulated/0</code>.</td>
+</tr>
+<tr>
+<td>SAF tree</td>
+<td>User chọn thư mục qua Storage Access Framework</td>
+<td>Truy cập tree URI đã cấp persistable permission.</td>
+</tr>
+</tbody>
+</table>
+<p>CleanMax sử dụng <code>MANAGE_EXTERNAL_STORAGE</code> vì bài toán cleaner/file-management cần scan nhiều loại file không chỉ media. Tuy nhiên app vẫn phải mở system settings để người dùng tự xác nhận; Android không cho ứng dụng tự động grant quyền này.</p>
+<h3 id="32-gioi-han-ve-private-app-data">3.2 Giới hạn về private app data</h3>
+<p>Các vùng như <code>/data/data/&lt;package&gt;</code> hoặc <code>/data/user/0/&lt;package&gt;</code> là sandbox riêng của từng app. Một app bình thường không thể đọc/xóa trực tiếp các vùng này nếu không có root, system privilege hoặc cơ chế trung gian được user cấp quyền đặc biệt. Vì vậy CleanMax chỉ cam kết quét shared storage hợp pháp. Màn AppCleaner/Hibernator hiện tại được thiết kế như extension hướng dẫn người dùng mở setting hệ thống, không tự ý can thiệp vào app khác.</p>
+<h3 id="33-lap-lich-nen">3.3 Lập lịch nền</h3>
+<p>Android giới hạn background service để tiết kiệm pin. WorkManager là lựa chọn phù hợp cho tác vụ trì hoãn, có ràng buộc và không yêu cầu chạy ngay lập tức. CleanMax dùng WorkManager để lập lịch scan-only, với constraints như đang sạc hoặc pin không thấp.</p>
+<h2 id="4-cong-nghe-su-dung">4. Công nghệ sử dụng</h2>
+<h3 id="41-ngon-ngu-sdk-va-build-system">4.1 Ngôn ngữ, SDK và build system</h3>
+<table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Phiên bản/cấu hình</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ngôn ngữ</td>
+<td>Kotlin</td>
+</tr>
+<tr>
+<td>Android Gradle Plugin</td>
+<td>8.13.1</td>
+</tr>
+<tr>
+<td>Gradle wrapper</td>
+<td>8.13</td>
+</tr>
+<tr>
+<td>Kotlin plugin</td>
+<td>2.2.10</td>
+</tr>
+<tr>
+<td>compileSdk</td>
+<td>36</td>
+</tr>
+<tr>
+<td>minSdk</td>
+<td>26</td>
+</tr>
+<tr>
+<td>targetSdk</td>
+<td>36</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>Jetpack Compose, Material 3</td>
+</tr>
+<tr>
+<td>DI</td>
+<td>Hilt</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>Room</td>
+</tr>
+<tr>
+<td>Local settings</td>
+<td>Jetpack DataStore Preferences</td>
+</tr>
+<tr>
+<td>Background work</td>
+<td>WorkManager</td>
+</tr>
+<tr>
+<td>Image metadata</td>
+<td>ExifInterface</td>
+</tr>
+<tr>
+<td>Async</td>
+<td>Kotlin Coroutines, Flow</td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-ly-do-chon-stack">4.2 Lý do chọn stack</h3>
+<p>Kotlin phù hợp với Android hiện đại nhờ null-safety, coroutine và khả năng biểu diễn domain model gọn. Jetpack Compose giúp xây UI declarative, state-driven và phù hợp với MVVM. Room cung cấp persistence typed query và Flow observable. Hilt giảm boilerplate khi inject database, repository và feature service. WorkManager là API chuẩn để xử lý periodic background task an toàn với giới hạn nền của Android.</p>
+<h2 id="5-kien-truc-tong-the">5. Kiến trúc tổng thể</h2>
+<h3 id="51-cau-truc-module-gradle">5.1 Cấu trúc module Gradle</h3>
+<p>CleanMax được chia thành nhiều module:</p>
+<pre><code class="language-text">CleanMax
+├── app
+├── core
+├── feature-analyzer
+├── feature-cleaner
+├── feature-duplicate
+├── feature-squeezer
+├── feature-scheduler
+└── feature-devtools
+</code></pre>
+<p>Vai trò từng module:</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Vai trò</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app</code></td>
+<td>Entry point Android, Compose UI, Navigation, ViewModel, Hilt binding.</td>
+</tr>
+<tr>
+<td><code>core</code></td>
+<td>Domain models, Room database, DataStore settings, scanner, file gateway, operation logging.</td>
+</tr>
+<tr>
+<td><code>feature-analyzer</code></td>
+<td>Logic scan dung lượng file/folder và xóa item được chọn.</td>
+</tr>
+<tr>
+<td><code>feature-cleaner</code></td>
+<td>SystemCleaner và CorpseFinder.</td>
+</tr>
+<tr>
+<td><code>feature-duplicate</code></td>
+<td>Tìm và xóa file trùng lặp bằng size + SHA-256.</td>
+</tr>
+<tr>
+<td><code>feature-squeezer</code></td>
+<td>Tìm ảnh, nén ảnh, preserve EXIF.</td>
+</tr>
+<tr>
+<td><code>feature-scheduler</code></td>
+<td>WorkManager repository và worker scan-only.</td>
+</tr>
+<tr>
+<td><code>feature-devtools</code></td>
+<td>Debug-only demo data seeding. Không nằm trong release runtime classpath của app.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-dependency-graph">5.2 Dependency graph</h3>
+<pre><code class="language-text">                  ┌────────────────────┐
+                  │        app         │
+                  │ UI + ViewModels +  │
+                  │ Hilt composition   │
+                  └───────┬────────────┘
+                          │
+    ┌─────────────────────┼─────────────────────┐
+    │                     │                     │
+┌───▼───────────┐ ┌───────▼──────────┐ ┌────────▼─────────┐
+│ feature-      │ │ feature-cleaner  │ │ feature-         │
+│ analyzer      │ │ System/Corpse    │ │ duplicate        │
+└──────┬────────┘ └────────┬─────────┘ └────────┬─────────┘
+       │                   │                    │
+       │          ┌────────▼─────────┐          │
+       │          │ feature-squeezer │          │
+       │          └────────┬─────────┘          │
+       │                   │                    │
+       └───────────────────┼────────────────────┘
+                           │
+                    ┌──────▼──────┐
+                    │    core     │
+                    │ models, DB, │
+                    │ scanner     │
+                    └─────────────┘
+
+Debug only:
+app(debugImplementation) ──► feature-devtools ──► core
+</code></pre>
+<h3 id="53-pattern-kien-truc">5.3 Pattern kiến trúc</h3>
+<p>Ứng dụng dùng biến thể MVVM kết hợp service/domain class:</p>
+<pre><code class="language-text">Composable Screen
+      │ collects StateFlow
+      ▼
+ViewModel
+      │ calls suspend use-case/service
+      ▼
+Feature service
+      │ uses core scanner/database/gateway/logger
+      ▼
+Core infrastructure
+      │ Room, DataStore, File API, MediaStore, WorkManager
+      ▼
+Android platform
+</code></pre>
+<p>ViewModel không tự thao tác file trực tiếp. Mỗi feature service chịu trách nhiệm thuật toán nghiệp vụ. Core cung cấp abstraction dùng chung như <code>FileScanner</code>, <code>FileGateway</code>, <code>OperationLogger</code>, <code>StorageAccessRepository</code>.</p>
+<h2 id="6-mo-hinh-quyen-va-pham-vi-quet">6. Mô hình quyền và phạm vi quét</h2>
+<h3 id="61-storagescope">6.1 StorageScope</h3>
+<p><code>StorageScope</code> là abstraction quan trọng nhất trong phiên bản production-ready:</p>
+<pre><code class="language-kotlin">sealed class StorageScope {
+    data class FullDevice(val rootPath: String) : StorageScope()
+    data class LimitedMedia(val rootPath: String) : StorageScope()
+    data class SafTree(val uri: String) : StorageScope()
+}
+</code></pre>
+<p>Ý nghĩa:</p>
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Khi nào dùng</th>
+<th>Ý nghĩa kỹ thuật</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FullDevice</code></td>
+<td>App có All files access</td>
+<td>Scan shared storage bằng File API.</td>
+</tr>
+<tr>
+<td><code>LimitedMedia</code></td>
+<td>App chỉ có media permission</td>
+<td>Ưu tiên MediaStore cho ảnh/video, fallback tùy feature.</td>
+</tr>
+<tr>
+<td><code>SafTree</code></td>
+<td>User chọn thư mục SAF</td>
+<td>Đại diện cho URI tree được cấp quyền. Bản hiện tại lưu trạng thái, chưa triển khai scan DocumentFile đầy đủ.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="62-storagepermissionstate">6.2 StoragePermissionState</h3>
+<p><code>StoragePermissionState</code> gom trạng thái quyền thành model duy nhất:</p>
+<ul>
+<li><code>mediaGranted</code></li>
+<li><code>allFilesGranted</code></li>
+<li><code>notificationGranted</code></li>
+<li><code>safTreeGranted</code></li>
+<li><code>scanMode</code></li>
+</ul>
+<p>Nó cung cấp các property dẫn xuất:</p>
+<ul>
+<li><code>canRunFullScan</code>: true nếu có All files access hoặc SAF tree.</li>
+<li><code>canRunMediaScan</code>: true nếu có All files, media hoặc SAF.</li>
+<li><code>statusLabel</code>: label thân thiện cho UI.</li>
+</ul>
+<p>Nhờ vậy UI không cần biết raw path hay logic version Android. UI chỉ cần đọc <code>accessLabel</code> và <code>canScan</code>.</p>
+<h3 id="63-storageaccessrepository">6.3 StorageAccessRepository</h3>
+<p><code>StorageAccessRepository</code> kiểm tra quyền qua Android API:</p>
+<ul>
+<li><code>Environment.isExternalStorageManager()</code> cho All files access trên Android 11+.</li>
+<li><code>ContextCompat.checkSelfPermission()</code> cho media và notification.</li>
+<li><code>SettingsRepository.selectedTreeUri</code> cho SAF tree.</li>
+</ul>
+<p>Repository expose:</p>
+<pre><code class="language-kotlin">val permissionState: Flow&lt;StoragePermissionState&gt;
+fun defaultScope(): StorageScope
+fun canRunFullScan(): Boolean
+fun refresh()
+</code></pre>
+<p>Thiết kế này có hai lợi ích:</p>
+<ol>
+<li>Tập trung toàn bộ logic Android permission vào một nơi.</li>
+<li>Tách UI khỏi chi tiết path và Android version.</li>
+</ol>
+<h3 id="64-first-run-onboarding">6.4 First-run onboarding</h3>
+<p><code>PermissionGate</code> được đặt ở root app, phía trên <code>NavHost</code>. Khi <code>onboardingCompleted</code> chưa true, app hiển thị dialog bắt buộc:</p>
+<ul>
+<li>Nút <code>Enable full scan</code>: mở All files access settings nếu Android 11+, fallback runtime storage permission cho Android cũ.</li>
+<li>Nút <code>Limited mode</code>: xin media và notification permission trên Android 13+, rồi cho vào app ở chế độ giới hạn.</li>
+<li>Khi user quay lại app, lifecycle <code>ON_RESUME</code> gọi <code>refreshPermissions()</code>.</li>
+<li>Nếu full scan đã được cấp, onboarding tự complete.</li>
+</ul>
+<p>Luồng này giúp người dùng cài APK xong mở app là được dẫn qua quyền cần thiết, không phải tự tìm setting hoặc nhập path.</p>
+<h2 id="7-thiet-ke-du-lieu-voi-room-va-datastore">7. Thiết kế dữ liệu với Room và DataStore</h2>
+<h3 id="71-room-database">7.1 Room Database</h3>
+<p>Database <code>cleanmax.db</code> gồm 4 bảng:</p>
+<table>
+<thead>
+<tr>
+<th>Bảng</th>
+<th>Entity</th>
+<th>Mục đích</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>operation_logs</code></td>
+<td><code>OperationLogEntity</code></td>
+<td>Lưu lịch sử scan/xóa/nén/scheduler.</td>
+</tr>
+<tr>
+<td><code>cleanup_rules</code></td>
+<td><code>CleanupRuleEntity</code></td>
+<td>Rule nhận diện file rác.</td>
+</tr>
+<tr>
+<td><code>clutter_rules</code></td>
+<td><code>ClutterRuleEntity</code></td>
+<td>Rule nhận diện dữ liệu app còn sót.</td>
+</tr>
+<tr>
+<td><code>schedule_config</code></td>
+<td><code>ScheduleConfigEntity</code></td>
+<td>Cấu hình WorkManager periodic scan.</td>
+</tr>
+</tbody>
+</table>
+<p>Database version hiện tại là 1, <code>exportSchema = false</code>. Trong giai đoạn production thật, nên bật export schema và viết migration thay vì phụ thuộc destructive migration.</p>
+<h3 id="72-operation-logs">7.2 Operation logs</h3>
+<p>Mọi thao tác quan trọng đều ghi log qua <code>OperationLogger</code>:</p>
+<pre><code class="language-kotlin">suspend fun log(
+    type: OperationType,
+    status: OperationStatus,
+    message: String,
+    affectedItems: Int,
+    affectedBytes: Long,
+    createdAt: Long = System.currentTimeMillis()
+)
+</code></pre>
+<p>Dashboard đọc <code>operationLogger.observeRecent(8)</code> để hiển thị lịch sử gần nhất. Các số liệu trên dashboard cũng được suy ra từ log gần nhất theo từng loại operation:</p>
+<ul>
+<li><code>ANALYZE</code></li>
+<li><code>CLEAN</code></li>
+<li><code>CORPSE_SCAN</code></li>
+<li><code>DUPLICATE_SCAN</code></li>
+<li><code>SQUEEZE</code></li>
+<li><code>SCHEDULED_SCAN</code></li>
+</ul>
+<h3 id="73-cleanuprule">7.3 CleanupRule</h3>
+<p><code>CleanupRule</code> mô tả pattern nhận diện rác:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>ID ổn định của rule.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>Tên rule.</td>
+</tr>
+<tr>
+<td><code>pattern</code></td>
+<td>Regex match normalized absolute path.</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>Lý do hiển thị cho người dùng.</td>
+</tr>
+<tr>
+<td><code>riskLevel</code></td>
+<td>NORMAL, COMMON hoặc KEEPER.</td>
+</tr>
+</tbody>
+</table>
+<p>Seed rule mặc định:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Pattern</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Log files</td>
+<td><code>.*\.log$</code></td>
+<td>File log demo.</td>
+</tr>
+<tr>
+<td>Temporary files</td>
+<td><code>.*\.(tmp|temp|bak)$</code></td>
+<td>File tạm hoặc backup cũ.</td>
+</tr>
+<tr>
+<td>Cache folders</td>
+<td><code>.*/cache(/.*)?$</code></td>
+<td>Thư mục cache có thể tạo lại.</td>
+</tr>
+<tr>
+<td>Thumbnails</td>
+<td><code>.*(\.thumbnails|thumbs?|thumbnail).*</code></td>
+<td>Thumbnail cache.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="74-clutterrule">7.4 ClutterRule</h3>
+<p><code>ClutterRule</code> phục vụ CorpseFinder:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>packageName</code></td>
+<td>Package app, ví dụ <code>com.facebook.katana</code>.</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>Tên hiển thị.</td>
+</tr>
+<tr>
+<td><code>relativePath</code></td>
+<td>Đường dẫn tương đối trong shared storage.</td>
+</tr>
+<tr>
+<td><code>riskLevel</code></td>
+<td>Mức rủi ro khi xóa.</td>
+</tr>
+</tbody>
+</table>
+<p>Bản demo seed một số package phổ biến như Facebook, Instagram, Spotify, PUBG Mobile và TikTok. Trong production thật, bảng này có thể mở rộng thành ClutterDB lớn hơn.</p>
+<h3 id="75-datastore-preferences">7.5 DataStore Preferences</h3>
+<p><code>SettingsRepository</code> dùng DataStore để lưu:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>selected_tree_uri</code></td>
+<td>SAF tree URI nếu user chọn thư mục nâng cao.</td>
+</tr>
+<tr>
+<td><code>scan_root_path</code></td>
+<td>Root path nội bộ, mặc định là external storage root. UI không expose field này.</td>
+</tr>
+<tr>
+<td><code>onboarding_completed</code></td>
+<td>Đánh dấu người dùng đã đi qua first-run permission onboarding.</td>
+</tr>
+</tbody>
+</table>
+<p>DataStore phù hợp vì các setting này nhỏ, không cần relational query.</p>
+<h2 id="8-luong-khoi-ong-ung-dung">8. Luồng khởi động ứng dụng</h2>
+<h3 id="81-application-va-mainactivity">8.1 Application và MainActivity</h3>
+<p><code>CleanMaxApplication</code> được annotate <code>@HiltAndroidApp</code>, tạo Hilt component cấp application. <code>MainActivity</code> annotate <code>@AndroidEntryPoint</code>, set content bằng Compose:</p>
+<pre><code class="language-text">MainActivity.onCreate
+  └── setContent
+      └── CleanMaxTheme
+          └── CleanMaxApp
+              ├── Scaffold + Bottom Navigation
+              ├── NavHost
+              └── PermissionGate
+</code></pre>
+<p><code>NavHost</code> có start destination là <code>dashboard</code>.</p>
+<h3 id="82-navigation">8.2 Navigation</h3>
+<p>Các route chính:</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Màn hình</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dashboard</code></td>
+<td>Dashboard/Home</td>
+</tr>
+<tr>
+<td><code>permissions</code></td>
+<td>Permission Center</td>
+</tr>
+<tr>
+<td><code>analyzer</code></td>
+<td>Analyzer</td>
+</tr>
+<tr>
+<td><code>cleaner</code></td>
+<td>Cleaner</td>
+</tr>
+<tr>
+<td><code>duplicate</code></td>
+<td>Duplicate Finder</td>
+</tr>
+<tr>
+<td><code>squeezer</code></td>
+<td>Image Squeezer</td>
+</tr>
+<tr>
+<td><code>scheduler</code></td>
+<td>Scheduler</td>
+</tr>
+<tr>
+<td><code>extensions</code></td>
+<td>AppCleaner/Hibernator demo</td>
+</tr>
+</tbody>
+</table>
+<p>Bottom navigation chỉ chứa 5 tab chính:</p>
+<pre><code class="language-text">Home | Analyzer | Cleaner | Duplicate | Squeezer
+</code></pre>
+<p>Tab Home có logic riêng: nếu đang ở màn khác thì <code>popBackStack</code> về <code>dashboard</code>, tránh restore nhầm state của tab Analyzer. Các tab còn lại dùng <code>navigate(route)</code> với <code>launchSingleTop</code> và <code>restoreState</code>.</p>
+<h3 id="83-seed-rule-mac-inh">8.3 Seed rule mặc định</h3>
+<p><code>DashboardViewModel</code> gọi:</p>
+<pre><code class="language-kotlin">DefaultSeedData.seedIfNeeded(database.cleanupRuleDao(), database.clutterRuleDao())
+</code></pre>
+<p>Điều này đảm bảo app có cleanup rules và clutter rules ngay cả sau fresh install.</p>
+<h2 id="9-phan-tich-tung-module-chuc-nang">9. Phân tích từng module chức năng</h2>
+<h2 id="91-analyzer">9.1 Analyzer</h2>
+<h3 id="muc-tieu">Mục tiêu</h3>
+<p>Analyzer giúp người dùng biết file/thư mục nào đang chiếm nhiều dung lượng trong phạm vi scan.</p>
+<h3 id="class-chinh">Class chính</h3>
+<ul>
+<li><code>StorageAnalyzer</code></li>
+<li><code>FileScanner</code></li>
+<li><code>AnalyzerViewModel</code></li>
+<li><code>AnalyzerScreen</code></li>
+</ul>
+<h3 id="thuat-toan">Thuật toán</h3>
+<p><code>FileScanner.scan(root)</code> gọi hàm đệ quy <code>measure(root, file)</code>:</p>
+<pre><code class="language-text">measure(file):
+  nếu file là file thường:
+      size = file.length()
+  nếu file là thư mục:
+      size = tổng measure(child)
+  nếu file != root:
+      thêm ScanItem(path, size, isDirectory, category)
+  trả về size
+</code></pre>
+<p>Sau đó danh sách được sort giảm dần theo <code>sizeBytes</code>.</p>
+<h3 id="o-phuc-tap">Độ phức tạp</h3>
+<p>Giả sử có <code>n</code> file/thư mục trong cây scan:</p>
+<ul>
+<li>Time complexity: <code>O(n)</code> cho traversal, cộng <code>O(n log n)</code> cho sort.</li>
+<li>Space complexity: <code>O(n)</code> để lưu <code>ScanItem</code>.</li>
+</ul>
+<h3 id="xoa-tu-analyzer">Xóa từ Analyzer</h3>
+<p>Người dùng có thể chọn item rồi xóa. <code>StorageAnalyzer.delete(items)</code> dùng <code>FileGateway.delete(File(item.path))</code>. Với thư mục, <code>StandardFileGateway</code> gọi <code>deleteRecursively()</code>. Kết quả được ghi <code>OperationLog</code> với type <code>CLEAN</code>.</p>
+<h3 id="iem-an-toan">Điểm an toàn</h3>
+<ul>
+<li>Xóa chỉ diễn ra sau khi user chọn item.</li>
+<li>Có confirm dialog.</li>
+<li>Log lại số item và số byte đã xóa.</li>
+<li>Coroutine gọi <code>ensureActive()</code> trong vòng lặp để có thể hủy nếu scope bị cancel.</li>
+</ul>
+<h2 id="92-systemcleaner">9.2 SystemCleaner</h2>
+<h3 id="muc-tieu_1">Mục tiêu</h3>
+<p>SystemCleaner tìm các file/thư mục có khả năng là rác hệ thống:</p>
+<ul>
+<li><code>.log</code></li>
+<li><code>.tmp</code>, <code>.temp</code>, <code>.bak</code></li>
+<li>thư mục <code>cache</code></li>
+<li>thumbnail cache</li>
+<li>thư mục rỗng</li>
+</ul>
+<h3 id="class-chinh_1">Class chính</h3>
+<ul>
+<li><code>SystemCleaner</code></li>
+<li><code>CleanupRuleDao</code></li>
+<li><code>CleanerViewModel</code></li>
+<li><code>CleanerScreen</code></li>
+</ul>
+<h3 id="thuat-toan-scan">Thuật toán scan</h3>
+<ol>
+<li>Lấy root path từ <code>StorageScope</code>.</li>
+<li>Load cleanup rules từ Room.</li>
+<li>Walk đệ quy cây thư mục.</li>
+<li>Tính size từng node.</li>
+<li>Với mỗi file/thư mục, gọi <code>matchRule(file, rules, size)</code>.</li>
+<li>Nếu match, tạo <code>ScanItem</code> với reason và risk level.</li>
+<li>Sort giảm dần theo size.</li>
+<li>Ghi operation log.</li>
+</ol>
+<h3 id="rule-matching">Rule matching</h3>
+<p><code>SystemCleaner.matchRule</code> có hai nhánh:</p>
+<ul>
+<li>Nếu là thư mục và computed size bằng 0: trả về rule synthetic <code>empty-dir</code>.</li>
+<li>Nếu không: normalize path về dấu <code>/</code>, sau đó chạy regex ignore-case.</li>
+</ul>
+<p>Điều này giúp rule không phụ thuộc vào separator Windows/Unix trong test.</p>
+<h3 id="risk-level">Risk level</h3>
+<p><code>riskLevel</code> giúp UI và logic tương lai phân biệt:</p>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NORMAL</td>
+<td>Có thể xóa an toàn hơn, ví dụ log/tmp/thumbnail.</td>
+</tr>
+<tr>
+<td>COMMON</td>
+<td>Có khả năng xóa được nhưng nên cân nhắc, ví dụ cache folder.</td>
+</tr>
+<tr>
+<td>KEEPER</td>
+<td>Nên giữ hoặc cần xác nhận mạnh hơn.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="xoa">Xóa</h3>
+<p>Tương tự Analyzer, <code>SystemCleaner.delete(items)</code> dùng <code>FileGateway</code>. Kết quả log status:</p>
+<ul>
+<li><code>SUCCESS</code> nếu xóa đủ.</li>
+<li><code>PARTIAL</code> nếu chỉ xóa được một phần.</li>
+</ul>
+<h2 id="93-corpsefinder">9.3 CorpseFinder</h2>
+<h3 id="muc-tieu_2">Mục tiêu</h3>
+<p>CorpseFinder phát hiện dữ liệu shared storage còn sót sau khi app đã gỡ khỏi máy.</p>
+<h3 id="class-chinh_2">Class chính</h3>
+<ul>
+<li><code>CorpseFinder</code></li>
+<li><code>ClutterRuleDao</code></li>
+<li><code>PackageManager</code></li>
+</ul>
+<h3 id="thuat-toan_1">Thuật toán</h3>
+<ol>
+<li>Lấy danh sách package đang cài bằng <code>PackageManager.getInstalledPackages</code>.</li>
+<li>Load <code>ClutterRule</code> từ Room.</li>
+<li>Xác định candidate roots:
+   - <code>&lt;storageRoot&gt;/Android/data</code>
+   - <code>&lt;storageRoot&gt;/Android/media</code></li>
+<li>Liệt kê thư mục con.</li>
+<li>Chỉ xét thư mục có tên giống package, tức có chứa dấu <code>.</code>.</li>
+<li>Nếu tên thư mục không nằm trong installed packages, coi là corpse.</li>
+<li>Gán reason:
+   - Nếu có rule: dữ liệu còn sót của app có label tương ứng.
+   - Nếu không có rule: thư mục package không còn app cài đặt.</li>
+<li>Tính dung lượng thư mục và sort giảm dần.</li>
+</ol>
+<h3 id="gioi-han">Giới hạn</h3>
+<p>Trên Android mới, <code>Android/data</code> có thể bị hạn chế tùy device và target SDK. Nếu scope hiện tại không hỗ trợ, module log message rằng vùng này bị giới hạn thay vì crash. Đây là thiết kế đúng về mặt trải nghiệm vì Android có thể từ chối access trên một số thiết bị.</p>
+<h2 id="94-duplicate-finder">9.4 Duplicate Finder</h2>
+<h3 id="muc-tieu_3">Mục tiêu</h3>
+<p>Tìm file trùng lặp 100% để xóa bản sao, giữ lại một bản.</p>
+<h3 id="class-chinh_3">Class chính</h3>
+<ul>
+<li><code>DuplicateFinder</code></li>
+<li><code>Hashing</code></li>
+<li><code>DuplicateViewModel</code></li>
+<li><code>DuplicateScreen</code></li>
+</ul>
+<h3 id="thuat-toan-hai-pha">Thuật toán hai pha</h3>
+<p>Pha 1: group theo size</p>
+<pre><code class="language-text">collect tất cả file có length &gt; 0
+groupBy(file.length())
+bỏ group chỉ có 1 file
+</code></pre>
+<p>Pha 2: hash xác nhận</p>
+<pre><code class="language-text">với mỗi group cùng size:
+    groupBy(SHA-256)
+    nếu group hash có nhiều hơn 1 file:
+        đó là duplicate group thật
+</code></pre>
+<h3 id="ly-do-dung-size-truoc-hash">Lý do dùng size trước hash</h3>
+<p>Hash toàn bộ file là thao tác tốn I/O và CPU, đặc biệt với file lớn. Group theo size là pre-filter rất rẻ. Hai file khác size chắc chắn không thể identical byte-for-byte, nên không cần hash. Chỉ những file cùng size mới đi vào SHA-256.</p>
+<h3 id="chinh-sach-giu-file">Chính sách giữ file</h3>
+<p>Trong mỗi duplicate group, file được sort theo <code>lastModified</code> giảm dần. File mới nhất được đánh dấu <code>keep = true</code>, các file còn lại là bản sao có thể xóa.</p>
+<h3 id="o-phuc-tap_1">Độ phức tạp</h3>
+<p>Giả sử có <code>n</code> file và tổng dung lượng các file cần hash là <code>B</code>:</p>
+<ul>
+<li>Thu thập file: <code>O(n)</code>.</li>
+<li>Group theo size: <code>O(n)</code>.</li>
+<li>Hash: <code>O(B_candidate)</code>, chỉ tính các group cùng size.</li>
+<li>Sort group nhỏ theo lastModified: tổng xấp xỉ <code>O(n log n)</code> trong trường hợp xấu.</li>
+</ul>
+<h2 id="95-squeezer">9.5 Squeezer</h2>
+<h3 id="muc-tieu_4">Mục tiêu</h3>
+<p>Giảm dung lượng ảnh JPEG/PNG bằng cách nén lại ảnh, giữ metadata quan trọng cho JPEG.</p>
+<h3 id="class-chinh_4">Class chính</h3>
+<ul>
+<li><code>ImageSqueezer</code></li>
+<li><code>SqueezeResult</code></li>
+<li><code>SqueezerViewModel</code></li>
+<li><code>SqueezerScreen</code></li>
+</ul>
+<h3 id="tim-anh">Tìm ảnh</h3>
+<p><code>findImages(scope)</code> xử lý theo scope:</p>
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Cách tìm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FullDevice</code></td>
+<td>Walk root bằng File API, lọc extension <code>jpg</code>, <code>jpeg</code>, <code>png</code>.</td>
+</tr>
+<tr>
+<td><code>LimitedMedia</code></td>
+<td>Query MediaStore theo <code>MediaStore.Images.Media.EXTERNAL_CONTENT_URI</code>, sort size giảm dần. Nếu rỗng thì fallback file walk.</td>
+</tr>
+<tr>
+<td><code>SafTree</code></td>
+<td>Hiện tại trả về empty list, dành cho extension DocumentFile sau này.</td>
+</tr>
+</tbody>
+</table>
+<p>Kết quả giới hạn 200 ảnh lớn nhất để tránh UI quá tải và tránh scan quá lâu.</p>
+<h3 id="nen-anh">Nén ảnh</h3>
+<p>Quy trình <code>squeezeOne(file, quality)</code>:</p>
+<ol>
+<li>Kiểm tra file tồn tại và length &gt; 0.</li>
+<li>Decode bounds bằng <code>BitmapFactory.Options.inJustDecodeBounds</code>.</li>
+<li>Tính <code>inSampleSize</code> để giới hạn chiều ảnh tối đa <code>4096</code>.</li>
+<li>Decode bitmap thật với sample size.</li>
+<li>Tạo file tạm <code>&lt;name&gt;.cleanmax.tmp</code>.</li>
+<li>Chọn format:
+   - PNG nếu extension là <code>png</code>.
+   - JPEG cho <code>jpg/jpeg</code>.</li>
+<li><code>bitmap.compress(format, quality, output)</code>.</li>
+<li>Nếu JPEG, copy EXIF quan trọng từ ảnh gốc sang ảnh tạm.</li>
+<li>Chỉ replace ảnh gốc nếu file tạm nhỏ hơn ảnh gốc.</li>
+<li>Nếu không nhỏ hơn, xóa file tạm và trả về result không thay thế.</li>
+</ol>
+<h3 id="preserve-exif">Preserve EXIF</h3>
+<p>Các tag được copy:</p>
+<ul>
+<li>DateTime</li>
+<li>DateTimeOriginal</li>
+<li>Make</li>
+<li>Model</li>
+<li>Orientation</li>
+<li>GPS latitude/longitude</li>
+</ul>
+<p>Điều này tránh mất thông tin xoay ảnh, thời gian chụp và tọa độ với JPEG.</p>
+<h3 id="iem-an-toan_1">Điểm an toàn</h3>
+<ul>
+<li>Không replace nếu ảnh nén lớn hơn ảnh gốc.</li>
+<li>Dùng file tạm trước khi move để tránh ghi hỏng file gốc.</li>
+<li>Clamp quality trong khoảng 35 đến 95.</li>
+<li>Log số ảnh nén thành công và số byte tiết kiệm.</li>
+</ul>
+<h2 id="96-scheduler">9.6 Scheduler</h2>
+<h3 id="muc-tieu_5">Mục tiêu</h3>
+<p>Cho phép user bật scan định kỳ để app tự kiểm tra file rác trong nền theo điều kiện pin/sạc.</p>
+<h3 id="class-chinh_5">Class chính</h3>
+<ul>
+<li><code>SchedulerRepository</code></li>
+<li><code>CleanMaxScanWorker</code></li>
+<li><code>ScheduleConfigDao</code></li>
+<li><code>SchedulerViewModel</code></li>
+</ul>
+<h3 id="cau-hinh">Cấu hình</h3>
+<p><code>ScheduleConfig</code> gồm:</p>
+<ul>
+<li><code>enabled</code></li>
+<li><code>intervalHours</code></li>
+<li><code>requiresCharging</code></li>
+<li><code>requiresBatteryNotLow</code></li>
+</ul>
+<h3 id="workmanager">WorkManager</h3>
+<p><code>SchedulerRepository.schedule(config)</code> tạo <code>PeriodicWorkRequestBuilder&lt;CleanMaxScanWorker&gt;</code>:</p>
+<ul>
+<li>Interval tối thiểu được clamp <code>coerceAtLeast(1)</code>.</li>
+<li>Required network: <code>NOT_REQUIRED</code>.</li>
+<li>Constraints:</li>
+<li><code>setRequiresCharging(config.requiresCharging)</code></li>
+<li><code>setRequiresBatteryNotLow(config.requiresBatteryNotLow)</code></li>
+<li>Enqueue bằng <code>enqueueUniquePeriodicWork</code> với name <code>cleanmax-scheduled-scan</code> và policy <code>UPDATE</code>.</li>
+</ul>
+<h3 id="worker">Worker</h3>
+<p><code>CleanMaxScanWorker</code> hiện là scan-only:</p>
+<ol>
+<li>Lấy singleton <code>CleanMaxDatabase</code>.</li>
+<li>Seed rule nếu cần.</li>
+<li>Tạo <code>OperationLogger</code>.</li>
+<li>Tạo <code>SystemCleaner</code>.</li>
+<li>Scan thư mục Downloads.</li>
+<li>Ghi log <code>SCHEDULED_SCAN</code>.</li>
+<li>Gửi notification nếu có quyền.</li>
+</ol>
+<p>Worker không tự xóa file để tránh hành động nguy hiểm trong nền. Đây là thiết kế an toàn: background job chỉ phát hiện và thông báo, user mở app để xác nhận.</p>
+<h2 id="97-dashboard-va-recent-logs">9.7 Dashboard và recent logs</h2>
+<p>Dashboard là trung tâm quan sát:</p>
+<ul>
+<li>Hiển thị trạng thái storage access.</li>
+<li>Hiển thị dung lượng từ log gần nhất của từng feature.</li>
+<li>Điều hướng tới Permission Center, Scheduler, AppCleaner/Hibernator.</li>
+<li>Trong debug build, hiển thị panel Developer data.</li>
+</ul>
+<p><code>DashboardViewModel</code> combine 3 flow:</p>
+<pre><code class="language-text">StorageAccessRepository.permissionState
+OperationLogger.observeRecent(8)
+actionMessage
+</code></pre>
+<p>Kết quả là <code>DashboardUiState</code> dùng trực tiếp bởi Compose.</p>
+<h2 id="98-appcleaner-va-hibernator">9.8 AppCleaner và Hibernator</h2>
+<p>Trong bản kế hoạch, AppCleaner/Hibernator là hướng tối ưu app cache, RAM và pin. Bản hiện tại triển khai mức extension/demo:</p>
+<ul>
+<li>Mở App Info để user thao tác thủ công.</li>
+<li>Mở Usage Access để user cấp quyền thống kê sử dụng.</li>
+<li>Mở Battery Optimization để user cấu hình hạn chế nền.</li>
+</ul>
+<p>Lý do chưa tự động hóa hoàn toàn:</p>
+<ul>
+<li>Xóa cache app khác bị Android hạn chế mạnh.</li>
+<li>Accessibility automation cần thiết kế policy và consent rõ ràng.</li>
+<li>Force-stop/hibernate app khác có thể ảnh hưởng trải nghiệm và vi phạm policy nếu tự động.</li>
+</ul>
+<h2 id="10-thiet-ke-uiux">10. Thiết kế UI/UX</h2>
+<h3 id="101-triet-ly-ui">10.1 Triết lý UI</h3>
+<p>CleanMax là utility app, không phải landing page. Vì vậy UI ưu tiên:</p>
+<ul>
+<li>Thao tác trực tiếp ngay từ dashboard.</li>
+<li>Ít chữ giải thích dài trong màn chính.</li>
+<li>Trạng thái quyền rõ ràng.</li>
+<li>Button action nổi bật.</li>
+<li>Card 8dp radius hoặc nhỏ hơn theo style hiện đại, gọn và scan được.</li>
+<li>Không bắt user nhập path phức tạp.</li>
+</ul>
+<h3 id="102-navigation">10.2 Navigation</h3>
+<p>Bottom navigation gồm 5 công cụ thường dùng:</p>
+<pre><code class="language-text">Home | Analyzer | Cleaner | Duplicate | Squeezer
+</code></pre>
+<p>Icon được phân biệt:</p>
+<ul>
+<li>Home: nhà.</li>
+<li>Analyzer: kính lúp.</li>
+<li>Cleaner: thùng rác.</li>
+<li>Duplicate: copy/layers.</li>
+<li>Squeezer: ảnh.</li>
+</ul>
+<h3 id="103-permission-ux">10.3 Permission UX</h3>
+<p>Thay vì hiển thị <code>/storage/emulated/0</code>, UI dùng label:</p>
+<ul>
+<li><code>Full device scan</code></li>
+<li><code>Folder access ready</code></li>
+<li><code>Limited media scan</code></li>
+<li><code>Enable full scan</code></li>
+</ul>
+<p>Điều này giảm cognitive load cho người dùng phổ thông. Raw path vẫn có thể tồn tại nội bộ trong <code>SettingsRepository</code> hoặc <code>StorageScope</code>, nhưng không xuất hiện ở màn chính.</p>
+<h3 id="104-confirm-truoc-khi-destructive-action">10.4 Confirm trước khi destructive action</h3>
+<p>Các thao tác xóa/nén có confirm:</p>
+<ul>
+<li>Analyzer: confirm số mục và tổng dung lượng.</li>
+<li>Cleaner: confirm danh sách/rác cần xóa.</li>
+<li>Duplicate: confirm group duplicate và reclaimable bytes.</li>
+<li>Squeezer: chỉ replace nếu file mới nhỏ hơn.</li>
+</ul>
+<h2 id="11-co-che-demo-data-trong-moi-truong-phat-trien">11. Cơ chế demo data trong môi trường phát triển</h2>
+<h3 id="111-van-e">11.1 Vấn đề</h3>
+<p>Emulator thường không có đủ dữ liệu thật để test cleaner. Nếu không có file <code>.log</code>, <code>.tmp</code>, duplicate hoặc ảnh lớn, app sẽ scan ra 0 B, khó chứng minh chức năng.</p>
+<h3 id="112-giai-phap">11.2 Giải pháp</h3>
+<p>Tạo module <code>feature-devtools</code> chứa <code>FileDemoDataSeeder</code>.</p>
+<p>Trong <code>app/build.gradle.kts</code>:</p>
+<pre><code class="language-kotlin">debugImplementation(project(&quot;:feature-devtools&quot;))
+</code></pre>
+<p>Debug source set binding:</p>
+<pre><code class="language-kotlin">fun provideDemoDataSeeder(): DemoDataSeeder = FileDemoDataSeeder()
+</code></pre>
+<p>Release source set binding:</p>
+<pre><code class="language-kotlin">fun provideDemoDataSeeder(): DemoDataSeeder = NoOpDemoDataSeeder()
+</code></pre>
+<h3 id="113-du-lieu-uoc-seed">11.3 Dữ liệu được seed</h3>
+<p>Seeder tạo dữ liệu dưới:</p>
+<pre><code class="language-text">/storage/emulated/0/CleanMaxDump
+</code></pre>
+<p>Cấu trúc:</p>
+<pre><code class="language-text">CleanMaxDump
+├── Logs/app-debug.log
+├── Temp/session.tmp
+├── Temp/old.temp
+├── Temp/config.bak
+├── AppA/cache/blob-cache.bin
+├── AppB/.thumbnails/thumb-001.bin
+├── thumbnail-cache/thumb-002.bin
+├── EmptyFolder
+├── Large/video-cache.tmp
+├── Duplicates/report-a.txt
+├── Duplicates/report-b-copy.txt
+├── Duplicates/report-c-copy.txt
+└── Pictures
+    ├── cleanmax-large.jpg
+    └── cleanmax-large.png
+</code></pre>
+<h3 id="114-vi-sao-module-hoa-devtools">11.4 Vì sao module hóa devtools</h3>
+<p>Module hóa giúp:</p>
+<ul>
+<li>Debug APK có nút <code>Feed demo data</code>.</li>
+<li>Release APK không chứa implementation seed thật.</li>
+<li>Dễ xóa module khi chuyển production.</li>
+<li>Tránh người dùng cuối nhìn thấy data generator.</li>
+</ul>
+<p>Đã kiểm tra release APK không chứa chuỗi <code>Feed demo data</code>, <code>CleanMaxDump</code>, <code>FileDemoDataSeeder</code> hoặc package <code>feature.devtools</code>.</p>
+<h2 id="12-build-ong-goi-va-release">12. Build, đóng gói và release</h2>
+<h3 id="121-build-debug">12.1 Build debug</h3>
+<p>Command:</p>
+<pre><code class="language-powershell">.\gradlew.bat :app:assembleDebug --console=plain
+</code></pre>
+<p>APK:</p>
+<pre><code class="language-text">app/build/outputs/apk/debug/app-debug.apk
+</code></pre>
+<h3 id="122-build-release">12.2 Build release</h3>
+<p>Command:</p>
+<pre><code class="language-powershell">.\gradlew.bat :app:assembleRelease --console=plain
+</code></pre>
+<p>APK hiện tại:</p>
+<pre><code class="language-text">app/build/outputs/apk/release/app-release-unsigned.apk
+</code></pre>
+<h3 id="123-r8-va-shrink-resources">12.3 R8 và shrink resources</h3>
+<p>Trong <code>app/build.gradle.kts</code>:</p>
+<pre><code class="language-kotlin">release {
+    isMinifyEnabled = true
+    isShrinkResources = true
+    proguardFiles(getDefaultProguardFile(&quot;proguard-android-optimize.txt&quot;))
+}
+</code></pre>
+<p>Điều này giúp:</p>
+<ul>
+<li>Loại bỏ code không dùng.</li>
+<li>Giảm kích thước APK.</li>
+<li>R8 có thể loại bỏ nhánh <code>BuildConfig.DEBUG</code> trong release.</li>
+</ul>
+<h3 id="124-signing">12.4 Signing</h3>
+<p>Release APK hiện là unsigned vì chưa cấu hình keystore trong repo. Với production sideload, cần ký APK bằng keystore ngoài repo:</p>
+<pre><code class="language-powershell">apksigner sign --ks path\to\release.jks app-release-unsigned.apk
+</code></pre>
+<p>Keystore không nên commit vào repository.</p>
+<h2 id="13-kiem-thu-va-anh-gia">13. Kiểm thử và đánh giá</h2>
+<h3 id="131-unit-tests-hien-co">13.1 Unit tests hiện có</h3>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Mục đích</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FileSizeFormatterTest</code></td>
+<td>Kiểm tra format bytes/KB.</td>
+</tr>
+<tr>
+<td><code>SystemCleanerTest</code></td>
+<td>Kiểm tra match log rule, empty directory, ignore unmatched file.</td>
+</tr>
+<tr>
+<td><code>DuplicateFinderTest</code></td>
+<td>Kiểm tra group duplicate bằng nội dung giống nhau.</td>
+</tr>
+</tbody>
+</table>
+<p>Command:</p>
+<pre><code class="language-powershell">.\gradlew.bat test --console=plain
+</code></pre>
+<h3 id="132-build-verification">13.2 Build verification</h3>
+<p>Đã verify:</p>
+<pre><code class="language-powershell">.\gradlew.bat :app:assembleDebug :app:assembleRelease --console=plain
+</code></pre>
+<p>Kết quả: build thành công.</p>
+<h3 id="133-release-verification">13.3 Release verification</h3>
+<p>Các check nên chạy:</p>
+<pre><code class="language-powershell">jar tf app\build\outputs\apk\release\app-release-unsigned.apk |
+  Select-String -Pattern &quot;devtools|FileDemoDataSeeder|CleanMaxDump|DemoData|Feed demo data&quot;
+
+Select-String -Path app\build\outputs\apk\release\app-release-unsigned.apk `
+  -Pattern &quot;Feed demo data&quot;,&quot;CleanMaxDump&quot;,&quot;FileDemoDataSeeder&quot;,&quot;feature.devtools&quot; `
+  -SimpleMatch
+</code></pre>
+<p>Kỳ vọng: không có output.</p>
+<h3 id="134-manual-test-flow-trong-emulator">13.4 Manual test flow trong emulator</h3>
+<ol>
+<li>Cài debug APK.</li>
+<li>Mở app lần đầu.</li>
+<li>Cấp quyền full scan hoặc chọn limited mode.</li>
+<li>Trên Dashboard bấm <code>Feed demo data</code>.</li>
+<li>Chạy Analyzer: phải thấy dữ liệu khác 0 B.</li>
+<li>Chạy Cleaner: phải thấy <code>.log</code>, <code>.tmp</code>, <code>.temp</code>, <code>.bak</code>, cache, thumbnail và empty folder.</li>
+<li>Chạy Duplicate: phải thấy group gồm 3 file <code>report-*</code>.</li>
+<li>Chạy Squeezer: phải thấy ảnh JPEG/PNG demo.</li>
+<li>Bấm <code>Clear demo data</code>, scan lại để xác nhận dữ liệu demo đã mất.</li>
+</ol>
+<h3 id="135-tieu-chi-anh-gia-chuc-nang">13.5 Tiêu chí đánh giá chức năng</h3>
+<table>
+<thead>
+<tr>
+<th>Chức năng</th>
+<th>Tiêu chí đạt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Onboarding</td>
+<td>Fresh install hiện dialog quyền trước khi user thao tác scan.</td>
+</tr>
+<tr>
+<td>Analyzer</td>
+<td>Scan shared storage, sort item theo size giảm dần.</td>
+</tr>
+<tr>
+<td>Cleaner</td>
+<td>Match đúng rule, xóa sau confirm, ghi log.</td>
+</tr>
+<tr>
+<td>Duplicate</td>
+<td>Chỉ group file trùng nội dung thật, không chỉ trùng tên.</td>
+</tr>
+<tr>
+<td>Squeezer</td>
+<td>Chỉ replace nếu file nén nhỏ hơn, không mất EXIF quan trọng của JPEG.</td>
+</tr>
+<tr>
+<td>Scheduler</td>
+<td>Lưu config, enqueue unique periodic work, gửi notification khi có quyền.</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>Không chứa debug data seeder.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="14-an-toan-du-lieu-va-bao-mat">14. An toàn dữ liệu và bảo mật</h2>
+<h3 id="141-nguyen-tac-an-toan">14.1 Nguyên tắc an toàn</h3>
+<p>CleanMax áp dụng các nguyên tắc:</p>
+<ul>
+<li>Không xóa tự động trong background.</li>
+<li>Không xóa trước khi user xác nhận.</li>
+<li>Không quét private app data nếu Android không cho phép.</li>
+<li>Không hiển thị raw path phức tạp cho user phổ thông.</li>
+<li>Không đưa dev-only code vào release APK.</li>
+<li>Log thao tác để user và developer kiểm tra lại.</li>
+</ul>
+<h3 id="142-rui-ro-va-bien-phap-giam-thieu">14.2 Rủi ro và biện pháp giảm thiểu</h3>
+<table>
+<thead>
+<tr>
+<th>Rủi ro</th>
+<th>Biện pháp</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Xóa nhầm file quan trọng</td>
+<td>Confirm dialog, risk level, chỉ xóa item user chọn.</td>
+</tr>
+<tr>
+<td>App crash khi thiếu quyền</td>
+<td><code>StoragePermissionState</code> disable action hoặc limited mode.</td>
+</tr>
+<tr>
+<td>Scan lâu trên storage lớn</td>
+<td>Coroutine IO, giới hạn Squeezer 200 ảnh, future work thêm pagination/cancel UI.</td>
+</tr>
+<tr>
+<td>Release chứa code dev</td>
+<td>Tách <code>feature-devtools</code>, release no-op binding, R8 verify.</td>
+</tr>
+<tr>
+<td>Android/data bị chặn</td>
+<td>Log trạng thái restricted thay vì crash.</td>
+</tr>
+<tr>
+<td>Nén ảnh làm tăng size</td>
+<td>Chỉ replace nếu temp file nhỏ hơn ảnh gốc.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="143-van-e-play-store">14.3 Vấn đề Play Store</h3>
+<p>Ứng dụng mục tiêu hiện là APK sideload, không phải Play Store. Nếu đưa lên Play Store, quyền <code>MANAGE_EXTERNAL_STORAGE</code> cần được giải trình theo policy All files access. Với cleaner/file manager, cần chứng minh quyền này là core functionality và cung cấp privacy disclosure rõ ràng.</p>
+<h2 id="15-han-che-hien-tai">15. Hạn chế hiện tại</h2>
+<h3 id="151-saf-chua-full-implementation">15.1 SAF chưa full implementation</h3>
+<p><code>StorageScope.SafTree</code> hiện được lưu và phản ánh trạng thái quyền, nhưng nhiều feature chưa scan/xóa bằng <code>DocumentFile</code>. Đây là điểm cần làm nếu muốn hỗ trợ folder picker đầy đủ trên Android bị hạn chế File API.</p>
+<h3 id="152-corpsefinder-phu-thuoc-kha-nang-oc-androiddata">15.2 CorpseFinder phụ thuộc khả năng đọc Android/data</h3>
+<p>Một số thiết bị/phiên bản Android hạn chế truy cập <code>Android/data</code>, kể cả với File API. Module hiện xử lý bằng cách trả empty/log fail khi scope không hỗ trợ. Để production mạnh hơn, cần thêm SAF flow cho <code>Android/data</code> hoặc giải pháp Shizuku/root nếu được user chủ động bật.</p>
+<h3 id="153-rule-database-con-nho">15.3 Rule database còn nhỏ</h3>
+<p><code>CleanupRule</code> và <code>ClutterRule</code> hiện là seed demo. Production cần:</p>
+<ul>
+<li>Rule versioning.</li>
+<li>Rule update mechanism.</li>
+<li>Test set lớn hơn.</li>
+<li>Whitelist/blacklist do user tùy chỉnh.</li>
+</ul>
+<h3 id="154-chua-co-benchmark-hieu-nang">15.4 Chưa có benchmark hiệu năng</h3>
+<p>Hiện chưa có benchmark trên storage thật lớn. Cần đo:</p>
+<ul>
+<li>Thời gian scan theo số file.</li>
+<li>Bộ nhớ sử dụng khi scan.</li>
+<li>Tốc độ hash duplicate.</li>
+<li>Tốc độ nén ảnh theo kích thước ảnh.</li>
+</ul>
+<h3 id="155-release-signing-chua-hoan-tat">15.5 Release signing chưa hoàn tất</h3>
+<p>APK release build được tạo nhưng còn unsigned. Cần bổ sung quy trình signing bằng keystore ngoài repo trước khi phân phối.</p>
+<h2 id="16-huong-phat-trien">16. Hướng phát triển</h2>
+<h3 id="161-saf-documentfile-gateway">16.1 SAF DocumentFile gateway</h3>
+<p>Mở rộng <code>FileGateway</code> thành nhiều implementation:</p>
+<pre><code class="language-text">FileGateway
+├── StandardFileGateway
+├── SafFileGateway
+└── PrivilegedFileGateway
+</code></pre>
+<p><code>SafFileGateway</code> dùng <code>DocumentFile</code> để scan/xóa tree URI đã cấp quyền. Khi đó <code>StorageScope.SafTree</code> sẽ được hỗ trợ thật sự.</p>
+<h3 id="162-quarantinetrash-truoc-khi-xoa-vinh-vien">16.2 Quarantine/trash trước khi xóa vĩnh viễn</h3>
+<p>Với file rủi ro cao, có thể move vào thư mục quarantine:</p>
+<pre><code class="language-text">/storage/emulated/0/.CleanMaxTrash/&lt;timestamp&gt;/
+</code></pre>
+<p>Sau một số ngày hoặc khi user xác nhận, app mới xóa vĩnh viễn.</p>
+<h3 id="163-incremental-scan">16.3 Incremental scan</h3>
+<p>Để tránh scan toàn bộ storage mỗi lần:</p>
+<ul>
+<li>Lưu snapshot file path, size, lastModified.</li>
+<li>Chỉ hash lại file thay đổi.</li>
+<li>Dùng MediaStore date modified cho media.</li>
+<li>Dùng paging trong UI để render danh sách lớn.</li>
+</ul>
+<h3 id="164-clutterdb-thuc-te">16.4 ClutterDB thực tế</h3>
+<p>Mở rộng <code>clutter_rules</code> thành database versioned:</p>
+<ul>
+<li>Nhiều package phổ biến.</li>
+<li>Pattern nhiều đường dẫn cho mỗi app.</li>
+<li>Risk score theo loại dữ liệu.</li>
+<li>User feedback để cập nhật rule.</li>
+</ul>
+<h3 id="165-appcleanerhibernator-nang-cao">16.5 AppCleaner/Hibernator nâng cao</h3>
+<p>Có thể bổ sung:</p>
+<ul>
+<li>UsageStatsManager để gợi ý app ít dùng.</li>
+<li>Shortcut tới app-specific storage settings.</li>
+<li>Accessibility Service tùy chọn với consent rõ ràng.</li>
+<li>Shizuku integration cho user nâng cao.</li>
+</ul>
+<h3 id="166-test-automation">16.6 Test automation</h3>
+<p>Nên bổ sung:</p>
+<ul>
+<li>Instrumented tests cho permission flow.</li>
+<li>UI tests Compose cho navigation.</li>
+<li>Fake file system tests cho scan.</li>
+<li>Benchmark tests cho duplicate hashing.</li>
+<li>Screenshot tests cho responsive UI.</li>
+</ul>
+<h2 id="17-ket-luan">17. Kết luận</h2>
+<p>CleanMax đã hiện thực hóa một Android Cleaner có cấu trúc module rõ ràng, phù hợp với ràng buộc Android hiện đại và đủ khả năng demo các luồng chính: phân tích dung lượng, phát hiện file rác, tìm file trùng lặp, nén ảnh, lập lịch scan và ghi log. Điểm mạnh của dự án nằm ở cách tách core infrastructure khỏi feature module, dùng <code>StorageScope</code> để mô hình hóa quyền truy cập, và tách dev-only data seeding khỏi release APK.</p>
+<p>So với bản kế hoạch ban đầu, phiên bản hiện tại tập trung vào các chức năng khả thi với quyền của app thông thường và APK sideload. Các phần cần quyền đặc biệt như root, Shizuku, Accessibility automation hoặc scan private app data được ghi nhận là hướng mở rộng thay vì triển khai vội. Đây là lựa chọn hợp lý về mặt an toàn dữ liệu, độ ổn định và tính trung thực kỹ thuật.</p>
+<p>Với các bước tiếp theo như SAF gateway đầy đủ, quarantine delete, rule database lớn hơn, benchmark hiệu năng và release signing, CleanMax có thể phát triển từ demo cuối kỳ thành một ứng dụng utility thực tế hơn.</p>
+<h2 id="18-phu-luc">18. Phụ lục</h2>
+<h3 id="181-file-quan-trong">18.1 File quan trọng</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Vai trò</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app/src/main/java/com/cleanmax/MainActivity.kt</code></td>
+<td>Entry point Compose, navigation, bottom bar.</td>
+</tr>
+<tr>
+<td><code>app/src/main/java/com/cleanmax/ui/PermissionGate.kt</code></td>
+<td>First-run permission onboarding.</td>
+</tr>
+<tr>
+<td><code>app/src/main/java/com/cleanmax/ui/screens/*Screen.kt</code></td>
+<td>Các màn UI Compose.</td>
+</tr>
+<tr>
+<td><code>app/src/main/java/com/cleanmax/viewmodel/*ViewModel.kt</code></td>
+<td>State management, gọi feature service.</td>
+</tr>
+<tr>
+<td><code>app/src/main/java/com/cleanmax/di/AppModule.kt</code></td>
+<td>Hilt bindings.</td>
+</tr>
+<tr>
+<td><code>core/src/main/java/com/cleanmax/core/model/StorageScope.kt</code></td>
+<td>Model scope và permission state.</td>
+</tr>
+<tr>
+<td><code>core/src/main/java/com/cleanmax/core/settings/StorageAccessRepository.kt</code></td>
+<td>Kiểm tra quyền và trả default scope.</td>
+</tr>
+<tr>
+<td><code>core/src/main/java/com/cleanmax/core/db/*</code></td>
+<td>Room database, DAO, entity.</td>
+</tr>
+<tr>
+<td><code>feature-analyzer/.../StorageAnalyzer.kt</code></td>
+<td>Analyzer.</td>
+</tr>
+<tr>
+<td><code>feature-cleaner/.../SystemCleaner.kt</code></td>
+<td>Cleaner rule engine.</td>
+</tr>
+<tr>
+<td><code>feature-cleaner/.../CorpseFinder.kt</code></td>
+<td>Corpse detection.</td>
+</tr>
+<tr>
+<td><code>feature-duplicate/.../DuplicateFinder.kt</code></td>
+<td>Duplicate detection.</td>
+</tr>
+<tr>
+<td><code>feature-squeezer/.../ImageSqueezer.kt</code></td>
+<td>Image compression.</td>
+</tr>
+<tr>
+<td><code>feature-scheduler/.../CleanMaxScanWorker.kt</code></td>
+<td>WorkManager worker.</td>
+</tr>
+<tr>
+<td><code>feature-devtools/.../FileDemoDataSeeder.kt</code></td>
+<td>Debug-only demo data.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="182-build-commands">18.2 Build commands</h3>
+<pre><code class="language-powershell">cd D:\Ducsssanh\TTTN\CleanMax
+
+.\gradlew.bat test --console=plain
+.\gradlew.bat :app:assembleDebug --console=plain
+.\gradlew.bat :app:assembleRelease --console=plain
+</code></pre>
+<h3 id="183-adb-install-debug-apk">18.3 ADB install debug APK</h3>
+<pre><code class="language-powershell">adb devices
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+</code></pre>
+<h3 id="184-manual-demo-checklist">18.4 Manual demo checklist</h3>
+<pre><code class="language-text">[ ] Fresh install debug APK
+[ ] First-run PermissionGate xuất hiện
+[ ] Cấp full scan hoặc limited media
+[ ] Dashboard không hiển thị raw path
+[ ] Bấm Feed demo data
+[ ] Analyzer tìm thấy dữ liệu
+[ ] Cleaner tìm thấy log/tmp/cache/thumbnail/empty folder
+[ ] Duplicate tìm thấy 3 report files giống nhau
+[ ] Squeezer tìm thấy ảnh demo
+[ ] Clear demo data xóa sạch dữ liệu demo
+[ ] Release APK không có devtools strings/classes
+</code></pre>
+<h3 id="185-pseudocode-tong-hop-luong-scan">18.5 Pseudocode tổng hợp luồng scan</h3>
+<pre><code class="language-text">User taps Scan
+  └── ViewModel checks permission state
+      ├── if cannot scan: show action message
+      └── else:
+          └── scope = StorageAccessRepository.defaultScope()
+              └── feature.scan(scope)
+                  ├── File API / MediaStore / future SAF
+                  ├── build domain result
+                  ├── OperationLogger.log(...)
+                  └── ViewModel updates StateFlow
+                      └── Compose recomposes UI
+</code></pre>
+<h2 id="19-tai-lieu-tham-khao">19. Tài liệu tham khảo</h2>
+<ol>
+<li>
+<p>Android Developers: Request app permissions.<br />
+   https://developer.android.com/training/permissions/requesting</p>
+</li>
+<li>
+<p>Android Developers: Manage all files on a storage device.<br />
+   https://developer.android.com/training/data-storage/manage-all-files</p>
+</li>
+<li>
+<p>Android Developers: WorkManager.<br />
+   https://developer.android.com/topic/libraries/architecture/workmanager</p>
+</li>
+<li>
+<p>Android Developers: Room persistence library.<br />
+   https://developer.android.com/training/data-storage/room</p>
+</li>
+<li>
+<p>Android Developers: Jetpack Compose.<br />
+   https://developer.android.com/compose</p>
+</li>
+<li>
+<p>Android Developers: Hilt dependency injection.<br />
+   https://developer.android.com/training/dependency-injection/hilt-android</p>
+</li>
+<li>
+<p>Android Developers: Storage Access Framework.<br />
+   https://developer.android.com/guide/topics/providers/document-provider</p>
+</li>
+<li>
+<p>Tài liệu kế hoạch ban đầu: <code>Android_Cleaner_Application_Plan.pdf</code>.</p>
+</li>
+</ol>
+</body>
+</html>

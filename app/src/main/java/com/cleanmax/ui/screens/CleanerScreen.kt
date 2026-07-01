@@ -12,11 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleanmax.core.util.FileSizeFormatter
+import com.cleanmax.ui.AccessStatusPill
 import com.cleanmax.ui.ActionRow
 import com.cleanmax.ui.ScanItemRow
 import com.cleanmax.ui.ScreenFrame
@@ -29,13 +29,13 @@ fun CleanerScreen(viewModel: CleanerViewModel = hiltViewModel()) {
     val selected = state.items.filter { it.id in state.selectedIds }
 
     ScreenFrame(title = "Cleaner", loading = state.loading, message = state.message) {
-        Text(state.rootPath, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AccessStatusPill(state.accessLabel, state.canScan)
         ActionRow(
             primaryText = "System scan",
             onPrimary = viewModel::scanSystemJunk,
             secondaryText = "Corpse scan",
             onSecondary = viewModel::scanCorpses,
-            enabled = !state.loading
+            enabled = !state.loading && state.canScan
         )
         Button(
             onClick = { confirmDelete = true },

@@ -2,7 +2,7 @@ package com.cleanmax.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cleanmax.core.settings.SettingsRepository
+import com.cleanmax.core.settings.StorageAccessRepository
 import com.cleanmax.feature.squeezer.ImageSqueezer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -16,15 +16,20 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class SqueezerViewModel @Inject constructor(
     private val imageSqueezer: ImageSqueezer,
-    settingsRepository: SettingsRepository
+    private val storageAccessRepository: StorageAccessRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SqueezerUiState())
     val uiState: StateFlow<SqueezerUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            settingsRepository.scanRootPath.collect { path ->
-                _uiState.update { it.copy(rootPath = path) }
+            storageAccessRepository.permissionState.collect { permission ->
+                _uiState.update {
+                    it.copy(
+                        accessLabel = permission.statusLabel,
+                        canScan = permission.canRunMediaScan
+                    )
+                }
             }
         }
     }
@@ -34,10 +39,14 @@ class SqueezerViewModel @Inject constructor(
     }
 
     fun findImages() {
-        val rootPath = uiState.value.rootPath
+        if (!uiState.value.canScan) {
+            _uiState.update { it.copy(message = "Enable media or full scan de tim anh") }
+            return
+        }
+        val scope = storageAccessRepository.defaultScope()
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, images = emptyList(), selectedPaths = emptySet()) }
-            runCatching { imageSqueezer.findImages(rootPath) }
+            runCatching { imageSqueezer.findImages(scope) }
                 .onSuccess { images ->
                     _uiState.update {
                         it.copy(

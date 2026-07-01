@@ -10,6 +10,7 @@ import com.cleanmax.core.model.OperationType
 import com.cleanmax.core.model.RiskLevel
 import com.cleanmax.core.model.ScanCategory
 import com.cleanmax.core.model.ScanItem
+import com.cleanmax.core.model.StorageScope
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +20,10 @@ class CorpseFinder(
     private val clutterRuleDao: ClutterRuleDao,
     private val operationLogger: OperationLogger
 ) {
-    suspend fun scan(storageRootPath: String): List<ScanItem> = withContext(Dispatchers.IO) {
+    suspend fun scan(storageRootPath: String): List<ScanItem> = scan(StorageScope.FullDevice(storageRootPath))
+
+    suspend fun scan(scope: StorageScope): List<ScanItem> = withContext(Dispatchers.IO) {
+        val storageRootPath = scopeRootPath(scope) ?: return@withContext unsupportedScope()
         val installedPackages = installedPackages()
         val rulesByPackage = clutterRuleDao.all().associateBy { it.packageName }
         val candidateRoots = listOf(
@@ -70,4 +74,22 @@ class CorpseFinder(
         if (file.isFile) return file.length()
         return file.listFiles()?.sumOf { directorySize(it) } ?: 0L
     }
+
+    private suspend fun unsupportedScope(): List<ScanItem> {
+        operationLogger.log(
+            type = OperationType.CORPSE_SCAN,
+            status = OperationStatus.FAILED,
+            message = "Android/data bi gioi han voi scope hien tai",
+            affectedItems = 0,
+            affectedBytes = 0L
+        )
+        return emptyList()
+    }
+
+    private fun scopeRootPath(scope: StorageScope): String? =
+        when (scope) {
+            is StorageScope.FullDevice -> scope.rootPath
+            is StorageScope.LimitedMedia -> scope.rootPath
+            is StorageScope.SafTree -> null
+        }
 }

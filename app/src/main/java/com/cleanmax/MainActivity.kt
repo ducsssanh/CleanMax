@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -12,13 +13,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cleanmax.ui.CleanMaxTheme
 import com.cleanmax.ui.MainRoutes
+import com.cleanmax.ui.PermissionGate
 import com.cleanmax.ui.Route
 import com.cleanmax.ui.screens.AnalyzerScreen
 import com.cleanmax.ui.screens.CleanerScreen
@@ -49,18 +54,18 @@ private fun CleanMaxApp() {
     val currentDestination = navBackStackEntry?.destination
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
                 MainRoutes.forEach { route ->
                     val selected = currentDestination?.hierarchy?.any { it.route == route.route } == true
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
-                            navController.navigate(route.route) {
-                                popUpTo(Route.Dashboard.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            navController.navigateToMainRoute(route)
                         },
                         icon = { Icon(route.icon, contentDescription = route.label) },
                         label = { Text(route.label) }
@@ -99,5 +104,24 @@ private fun CleanMaxApp() {
                 ExtensionsScreen()
             }
         }
+        PermissionGate()
+    }
+}
+
+private fun NavHostController.navigateToMainRoute(route: Route) {
+    if (route == Route.Dashboard) {
+        val popped = popBackStack(Route.Dashboard.route, inclusive = false)
+        if (!popped) {
+            navigate(Route.Dashboard.route) {
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    navigate(route.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }

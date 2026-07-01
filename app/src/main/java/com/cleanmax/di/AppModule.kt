@@ -7,6 +7,7 @@ import com.cleanmax.core.scanner.FileGateway
 import com.cleanmax.core.scanner.FileScanner
 import com.cleanmax.core.scanner.StandardFileGateway
 import com.cleanmax.core.settings.SettingsRepository
+import com.cleanmax.core.settings.StorageAccessRepository
 import com.cleanmax.feature.analyzer.StorageAnalyzer
 import com.cleanmax.feature.cleaner.CorpseFinder
 import com.cleanmax.feature.cleaner.SystemCleaner
@@ -44,8 +45,18 @@ object AppModule {
         SettingsRepository(context)
 
     @Provides
-    fun provideStorageAnalyzer(fileScanner: FileScanner, operationLogger: OperationLogger): StorageAnalyzer =
-        StorageAnalyzer(fileScanner, operationLogger)
+    @Singleton
+    fun provideStorageAccessRepository(
+        @ApplicationContext context: Context,
+        settingsRepository: SettingsRepository
+    ): StorageAccessRepository = StorageAccessRepository(context, settingsRepository)
+
+    @Provides
+    fun provideStorageAnalyzer(
+        fileScanner: FileScanner,
+        fileGateway: FileGateway,
+        operationLogger: OperationLogger
+    ): StorageAnalyzer = StorageAnalyzer(fileScanner, fileGateway, operationLogger)
 
     @Provides
     fun provideSystemCleaner(
@@ -66,8 +77,10 @@ object AppModule {
         DuplicateFinder(fileGateway, operationLogger)
 
     @Provides
-    fun provideImageSqueezer(operationLogger: OperationLogger): ImageSqueezer =
-        ImageSqueezer(operationLogger)
+    fun provideImageSqueezer(
+        @ApplicationContext context: Context,
+        operationLogger: OperationLogger
+    ): ImageSqueezer = ImageSqueezer(context, operationLogger)
 
     @Provides
     @Singleton

@@ -1,11 +1,14 @@
 package com.cleanmax.feature.squeezer
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.cleanmax.core.data.OperationLogger
 import com.cleanmax.core.model.OperationStatus
 import com.cleanmax.core.model.OperationType
+import com.cleanmax.core.model.StorageScope
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -14,16 +17,57 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ImageSqueezer(
+    private val context: Context,
     private val operationLogger: OperationLogger
 ) {
-    suspend fun findImages(rootPath: String): List<File> = withContext(Dispatchers.IO) {
+    suspend fun findImages(rootPath: String): List<File> = findImages(StorageScope.FullDevice(rootPath))
+
+    suspend fun findImages(scope: StorageScope): List<File> = withContext(Dispatchers.IO) {
+        when (scope) {
+            is StorageScope.FullDevice -> findImagesInRoot(scope.rootPath)
+            is StorageScope.LimitedMedia -> findImagesFromMediaStore().ifEmpty { findImagesInRoot(scope.rootPath) }
+            is StorageScope.SafTree -> emptyList()
+        }
+    }
+
+    private fun findImagesInRoot(rootPath: String): List<File> {
         val root = File(rootPath)
-        if (!root.exists()) return@withContext emptyList()
-        root.walkTopDown()
+        if (!root.exists()) return emptyList()
+        return root.walkTopDown()
             .filter { it.isFile && it.extension.lowercase() in SUPPORTED_EXTENSIONS }
             .sortedByDescending { it.length() }
             .take(200)
             .toList()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun findImagesFromMediaStore(): List<File> {
+        val projection = arrayOf(
+            MediaStore.Images.Media.DATA,
+            MediaStore.Images.Media.SIZE
+        )
+        return runCatching {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${MediaStore.Images.Media.SIZE} DESC"
+            )?.use { cursor ->
+                val dataIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
+                val files = mutableListOf<File>()
+                while (cursor.moveToNext() && files.size < 200) {
+                    val path = cursor.getString(dataIndex)
+                    if (!path.isNullOrBlank()) {
+                        val file = File(path)
+                        if (file.isFile && file.extension.lowercase() in SUPPORTED_EXTENSIONS) {
+                            files += file
+                        }
+                    }
+                }
+                files
+            }.orEmpty()
+        }.getOrDefault(emptyList())
     }
 
     suspend fun squeeze(files: List<File>, quality: Int): List<SqueezeResult> = withContext(Dispatchers.IO) {

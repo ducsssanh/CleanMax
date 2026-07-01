@@ -2,7 +2,7 @@ package com.cleanmax.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cleanmax.core.settings.SettingsRepository
+import com.cleanmax.core.settings.StorageAccessRepository
 import com.cleanmax.feature.cleaner.CorpseFinder
 import com.cleanmax.feature.cleaner.SystemCleaner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,24 +17,33 @@ import kotlinx.coroutines.launch
 class CleanerViewModel @Inject constructor(
     private val cleaner: SystemCleaner,
     private val corpseFinder: CorpseFinder,
-    settingsRepository: SettingsRepository
+    private val storageAccessRepository: StorageAccessRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CleanerUiState())
     val uiState: StateFlow<CleanerUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            settingsRepository.scanRootPath.collect { path ->
-                _uiState.update { it.copy(rootPath = path) }
+            storageAccessRepository.permissionState.collect { permission ->
+                _uiState.update {
+                    it.copy(
+                        accessLabel = permission.statusLabel,
+                        canScan = permission.canRunFullScan
+                    )
+                }
             }
         }
     }
 
     fun scanSystemJunk() {
-        val rootPath = uiState.value.rootPath
+        if (!uiState.value.canScan) {
+            _uiState.update { it.copy(message = "Enable full scan de tim file rac") }
+            return
+        }
+        val scope = storageAccessRepository.defaultScope()
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, items = emptyList(), selectedIds = emptySet()) }
-            runCatching { cleaner.scan(rootPath) }
+            runCatching { cleaner.scan(scope) }
                 .onSuccess { items ->
                     _uiState.update {
                         it.copy(
@@ -52,10 +61,14 @@ class CleanerViewModel @Inject constructor(
     }
 
     fun scanCorpses() {
-        val rootPath = uiState.value.rootPath
+        if (!uiState.value.canScan) {
+            _uiState.update { it.copy(message = "Enable full scan de quet Android/data va Android/media") }
+            return
+        }
+        val scope = storageAccessRepository.defaultScope()
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, items = emptyList(), selectedIds = emptySet()) }
-            runCatching { corpseFinder.scan(rootPath) }
+            runCatching { corpseFinder.scan(scope) }
                 .onSuccess { items ->
                     val defaultSelection = items.filter { it.riskLevel.name != "KEEPER" }.map { it.id }.toSet()
                     _uiState.update {

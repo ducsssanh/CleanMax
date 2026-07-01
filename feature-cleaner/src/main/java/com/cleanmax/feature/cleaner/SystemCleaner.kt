@@ -7,6 +7,7 @@ import com.cleanmax.core.model.OperationStatus
 import com.cleanmax.core.model.OperationType
 import com.cleanmax.core.model.ScanCategory
 import com.cleanmax.core.model.ScanItem
+import com.cleanmax.core.model.StorageScope
 import com.cleanmax.core.scanner.FileGateway
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,10 @@ class SystemCleaner(
     private val fileGateway: FileGateway,
     private val operationLogger: OperationLogger
 ) {
-    suspend fun scan(rootPath: String): List<ScanItem> = withContext(Dispatchers.IO) {
+    suspend fun scan(rootPath: String): List<ScanItem> = scan(StorageScope.FullDevice(rootPath))
+
+    suspend fun scan(scope: StorageScope): List<ScanItem> = withContext(Dispatchers.IO) {
+        val rootPath = scopeRootPath(scope) ?: return@withContext unsupportedScope()
         val root = File(rootPath)
         if (!root.exists()) return@withContext emptyList()
         val rules = cleanupRuleDao.all().map { it.toDomain() }
@@ -101,4 +105,22 @@ class SystemCleaner(
             }
         }
     }
+
+    private suspend fun unsupportedScope(): List<ScanItem> {
+        operationLogger.log(
+            type = OperationType.CLEAN,
+            status = OperationStatus.FAILED,
+            message = "Storage scope nay chua ho tro don truc tiep",
+            affectedItems = 0,
+            affectedBytes = 0L
+        )
+        return emptyList()
+    }
+
+    private fun scopeRootPath(scope: StorageScope): String? =
+        when (scope) {
+            is StorageScope.FullDevice -> scope.rootPath
+            is StorageScope.LimitedMedia -> scope.rootPath
+            is StorageScope.SafTree -> null
+        }
 }

@@ -1,5 +1,6 @@
 package com.cleanmax.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,9 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleanmax.core.util.FileSizeFormatter
+import com.cleanmax.ui.AccessStatusPill
 import com.cleanmax.ui.ActionRow
 import com.cleanmax.ui.ScreenFrame
 import com.cleanmax.viewmodel.SqueezerViewModel
@@ -41,7 +43,7 @@ fun SqueezerScreen(viewModel: SqueezerViewModel = hiltViewModel()) {
     val selectedCount = state.selectedPaths.size
 
     ScreenFrame(title = "Squeezer", loading = state.loading, message = state.message) {
-        Text(state.rootPath, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AccessStatusPill(state.accessLabel, state.canScan)
         Text("Quality ${state.quality}")
         Slider(
             value = state.quality.toFloat(),
@@ -50,7 +52,7 @@ fun SqueezerScreen(viewModel: SqueezerViewModel = hiltViewModel()) {
             steps = 11,
             enabled = !state.loading
         )
-        ActionRow(primaryText = "Find images", onPrimary = viewModel::findImages, enabled = !state.loading)
+        ActionRow(primaryText = "Find images", onPrimary = viewModel::findImages, enabled = !state.loading && state.canScan)
         Button(
             onClick = { confirm = true },
             enabled = selectedCount > 0 && !state.loading
@@ -97,7 +99,9 @@ fun SqueezerScreen(viewModel: SqueezerViewModel = hiltViewModel()) {
 private fun ImageRow(image: File, checked: Boolean, onToggle: () -> Unit) {
     Card(
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),

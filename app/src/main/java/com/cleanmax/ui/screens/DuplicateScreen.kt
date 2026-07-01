@@ -1,5 +1,6 @@
 package com.cleanmax.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -20,10 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleanmax.core.model.DuplicateGroup
 import com.cleanmax.core.util.FileSizeFormatter
+import com.cleanmax.ui.AccessStatusPill
 import com.cleanmax.ui.ActionRow
 import com.cleanmax.ui.ScreenFrame
 import com.cleanmax.viewmodel.DuplicateViewModel
@@ -35,8 +37,8 @@ fun DuplicateScreen(viewModel: DuplicateViewModel = hiltViewModel()) {
     val reclaimable = state.groups.sumOf { it.reclaimableBytes }
 
     ScreenFrame(title = "Duplicate", loading = state.loading, message = state.message) {
-        Text(state.rootPath, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        ActionRow(primaryText = "Scan", onPrimary = viewModel::scan, enabled = !state.loading)
+        AccessStatusPill(state.accessLabel, state.canScan)
+        ActionRow(primaryText = "Scan", onPrimary = viewModel::scan, enabled = !state.loading && state.canScan)
         Button(
             onClick = { confirmDelete = true },
             enabled = state.groups.isNotEmpty() && !state.loading
@@ -79,10 +81,16 @@ fun DuplicateScreen(viewModel: DuplicateViewModel = hiltViewModel()) {
 private fun DuplicateGroupCard(group: DuplicateGroup) {
     Card(
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("${group.duplicateCount} files | ${FileSizeFormatter.format(group.reclaimableBytes)} reclaimable")
+            Text(
+                "${group.duplicateCount} files | ${FileSizeFormatter.format(group.reclaimableBytes)} reclaimable",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
             group.files.take(4).forEach { file ->
                 Text(
                     "${if (file.keep) "KEEP" else "DEL"} ${file.path}",

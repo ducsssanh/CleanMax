@@ -5,6 +5,7 @@ import com.cleanmax.core.model.DuplicateFile
 import com.cleanmax.core.model.DuplicateGroup
 import com.cleanmax.core.model.OperationStatus
 import com.cleanmax.core.model.OperationType
+import com.cleanmax.core.model.StorageScope
 import com.cleanmax.core.scanner.FileGateway
 import com.cleanmax.core.util.Hashing
 import java.io.File
@@ -17,7 +18,10 @@ class DuplicateFinder(
     private val fileGateway: FileGateway,
     private val operationLogger: OperationLogger
 ) {
-    suspend fun scan(rootPath: String): List<DuplicateGroup> = withContext(Dispatchers.IO) {
+    suspend fun scan(rootPath: String): List<DuplicateGroup> = scan(StorageScope.FullDevice(rootPath))
+
+    suspend fun scan(scope: StorageScope): List<DuplicateGroup> = withContext(Dispatchers.IO) {
+        val rootPath = scopeRootPath(scope) ?: return@withContext unsupportedScope()
         val root = File(rootPath)
         if (!root.exists()) return@withContext emptyList()
         val files = collectFiles(root)
@@ -98,4 +102,22 @@ class DuplicateFinder(
                 .sortedByDescending { it.reclaimableBytes }
         }
     }
+
+    private suspend fun unsupportedScope(): List<DuplicateGroup> {
+        operationLogger.log(
+            type = OperationType.DUPLICATE_SCAN,
+            status = OperationStatus.FAILED,
+            message = "Storage scope nay chua ho tro duplicate scan",
+            affectedItems = 0,
+            affectedBytes = 0L
+        )
+        return emptyList()
+    }
+
+    private fun scopeRootPath(scope: StorageScope): String? =
+        when (scope) {
+            is StorageScope.FullDevice -> scope.rootPath
+            is StorageScope.LimitedMedia -> scope.rootPath
+            is StorageScope.SafTree -> null
+        }
 }

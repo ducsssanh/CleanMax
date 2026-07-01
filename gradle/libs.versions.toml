@@ -1,8 +1,8 @@
 [versions]
-agp = "9.2.1"
+agp = "8.13.1"
 kotlin = "2.2.10"
 ksp = "2.2.10-2.0.2"
-hilt = "2.59.2"
+hilt = "2.58"
 composeBom = "2026.06.00"
 activityCompose = "1.13.0"
 coreKtx = "1.17.0"
@@ -46,5 +46,6 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

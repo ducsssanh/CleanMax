@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -36,7 +37,8 @@ fun ExtensionsScreen() {
                 value = packageName,
                 onValueChange = { packageName = it },
                 label = { Text("Package name") },
-                singleLine = true
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
             Button(
                 onClick = {
@@ -46,21 +48,24 @@ fun ExtensionsScreen() {
                             Uri.parse("package:$packageName")
                         )
                     )
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Open App Info")
             }
             Button(
                 onClick = {
                     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Open Usage Access")
             }
             Button(
                 onClick = {
                     context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Open Battery Optimization")
             }

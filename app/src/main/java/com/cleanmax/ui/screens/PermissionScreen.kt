@@ -2,18 +2,13 @@ package com.cleanmax.ui.screens
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,25 +17,21 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cleanmax.core.scanner.DefaultRoots
-import com.cleanmax.ui.ActionRow
 import com.cleanmax.ui.ScreenFrame
+import com.cleanmax.ui.openAllFilesAccessSettings
 import com.cleanmax.viewmodel.PermissionViewModel
 
 @Composable
@@ -48,15 +39,22 @@ fun PermissionScreen(
     viewModel: PermissionViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var rootPath by remember { mutableStateOf("") }
-    var refresh by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state.rootPath) {
-        rootPath = state.rootPath
+    val permission = state.permissionState
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        refresh++
+        viewModel.refreshPermissions()
     }
     val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -78,69 +76,58 @@ fun PermissionScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             PermissionStatusCard(
+                title = "Storage access",
+                granted = permission.canRunFullScan,
+                value = permission.statusLabel
+            )
+            PermissionStatusCard(
                 title = "Media read",
-                granted = hasReadPermission(context, refresh),
-                value = "Runtime permission"
+                granted = permission.mediaGranted,
+                value = if (permission.mediaGranted) "Images and video ready" else "Required for limited media scan"
             )
             PermissionStatusCard(
-                title = "All files",
-                granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager(),
-                value = "Sideload demo permission"
+                title = "Notifications",
+                granted = permission.notificationGranted,
+                value = if (permission.notificationGranted) "Scheduler notifications ready" else "Required for scheduled results"
             )
             PermissionStatusCard(
-                title = "SAF tree",
-                granted = state.selectedTreeUri != null,
-                value = state.selectedTreeUri ?: "No tree selected"
+                title = "Folder access",
+                granted = permission.safTreeGranted,
+                value = if (permission.safTreeGranted) "Advanced folder access ready" else "Optional advanced access"
             )
 
-            OutlinedTextField(
-                value = rootPath,
-                onValueChange = { rootPath = it },
-                label = { Text("Scan root path") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { rootPath = DefaultRoots.downloads().absolutePath }) {
-                    Text("Downloads")
-                }
-                OutlinedButton(onClick = { rootPath = DefaultRoots.pictures().absolutePath }) {
-                    Text("Pictures")
-                }
-                OutlinedButton(onClick = { rootPath = DefaultRoots.storageRoot().absolutePath }) {
-                    Text("Storage")
-                }
-            }
-            ActionRow(
-                primaryText = "Save path",
-                onPrimary = { viewModel.saveRootPath(rootPath) },
-                secondaryText = "Pick SAF",
-                onSecondary = { treeLauncher.launch(null) }
-            )
             Button(
                 onClick = {
-                    val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    if (!openAllFilesAccessSettings(context)) {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
                     }
-                    permissionLauncher.launch(permissions)
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Request media permission")
+                Text("Enable full scan")
             }
             OutlinedButton(
                 onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:${context.packageName}")
-                        )
-                        context.startActivity(intent)
-                    }
-                }
+                    val permissions = buildList {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            add(Manifest.permission.READ_MEDIA_IMAGES)
+                            add(Manifest.permission.READ_MEDIA_VIDEO)
+                            add(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                        }
+                    }.toTypedArray()
+                    permissionLauncher.launch(permissions)
+                },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open all files settings")
+                Text("Request media and notifications")
+            }
+            OutlinedButton(
+                onClick = { treeLauncher.launch(null) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Pick advanced folder")
             }
         }
     }
@@ -151,33 +138,23 @@ private fun PermissionStatusCard(title: String, granted: Boolean, value: String)
     Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "$title: ${if (granted) "granted" else "missing"}",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                "$title: ${if (granted) "ready" else "needs access"}",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-    }
-}
-
-private fun hasReadPermission(context: android.content.Context, refresh: Int): Boolean {
-    refresh.hashCode()
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VIDEO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    } else {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 }

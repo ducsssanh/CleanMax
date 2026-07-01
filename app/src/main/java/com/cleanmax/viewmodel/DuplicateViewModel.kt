@@ -2,7 +2,7 @@ package com.cleanmax.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cleanmax.core.settings.SettingsRepository
+import com.cleanmax.core.settings.StorageAccessRepository
 import com.cleanmax.feature.duplicate.DuplicateFinder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -15,24 +15,33 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class DuplicateViewModel @Inject constructor(
     private val duplicateFinder: DuplicateFinder,
-    settingsRepository: SettingsRepository
+    private val storageAccessRepository: StorageAccessRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DuplicateUiState())
     val uiState: StateFlow<DuplicateUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            settingsRepository.scanRootPath.collect { path ->
-                _uiState.update { it.copy(rootPath = path) }
+            storageAccessRepository.permissionState.collect { permission ->
+                _uiState.update {
+                    it.copy(
+                        accessLabel = permission.statusLabel,
+                        canScan = permission.canRunFullScan
+                    )
+                }
             }
         }
     }
 
     fun scan() {
-        val rootPath = uiState.value.rootPath
+        if (!uiState.value.canScan) {
+            _uiState.update { it.copy(message = "Enable full scan de tim file trung lap") }
+            return
+        }
+        val scope = storageAccessRepository.defaultScope()
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, groups = emptyList()) }
-            runCatching { duplicateFinder.scan(rootPath) }
+            runCatching { duplicateFinder.scan(scope) }
                 .onSuccess { groups ->
                     _uiState.update {
                         it.copy(

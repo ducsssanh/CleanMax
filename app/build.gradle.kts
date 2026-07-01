@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
@@ -19,7 +20,16 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 
     compileOptions {
@@ -41,6 +51,7 @@ dependencies {
     implementation(project(":feature-duplicate"))
     implementation(project(":feature-squeezer"))
     implementation(project(":feature-scheduler"))
+    debugImplementation(project(":feature-devtools"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
