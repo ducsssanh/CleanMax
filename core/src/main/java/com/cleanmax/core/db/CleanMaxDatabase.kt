@@ -9,16 +9,14 @@ import androidx.room.RoomDatabase
     entities = [
         OperationLogEntity::class,
         CleanupRuleEntity::class,
-        ClutterRuleEntity::class,
         ScheduleConfigEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class CleanMaxDatabase : RoomDatabase() {
     abstract fun operationLogDao(): OperationLogDao
     abstract fun cleanupRuleDao(): CleanupRuleDao
-    abstract fun clutterRuleDao(): ClutterRuleDao
     abstract fun scheduleConfigDao(): ScheduleConfigDao
 
     companion object {
@@ -30,7 +28,7 @@ abstract class CleanMaxDatabase : RoomDatabase() {
                 context.applicationContext,
                 CleanMaxDatabase::class.java,
                 "cleanmax.db"
-            ).fallbackToDestructiveMigration(false).build().also { instance = it }
+            ).fallbackToDestructiveMigration(true).build().also { instance = it }
         }
     }
 }

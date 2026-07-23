@@ -3,7 +3,6 @@ package com.cleanmax.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cleanmax.core.settings.StorageAccessRepository
-import com.cleanmax.feature.cleaner.CorpseFinder
 import com.cleanmax.feature.cleaner.SystemCleaner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -16,7 +15,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class CleanerViewModel @Inject constructor(
     private val cleaner: SystemCleaner,
-    private val corpseFinder: CorpseFinder,
     private val storageAccessRepository: StorageAccessRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CleanerUiState())
@@ -56,32 +54,6 @@ class CleanerViewModel @Inject constructor(
                 }
                 .onFailure { error ->
                     _uiState.update { it.copy(loading = false, message = error.message ?: "Scan that bai") }
-                }
-        }
-    }
-
-    fun scanCorpses() {
-        if (!uiState.value.canScan) {
-            _uiState.update { it.copy(message = "Enable full scan de quet Android/data va Android/media") }
-            return
-        }
-        val scope = storageAccessRepository.defaultScope()
-        viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, message = null, items = emptyList(), selectedIds = emptySet()) }
-            runCatching { corpseFinder.scan(scope) }
-                .onSuccess { items ->
-                    val defaultSelection = items.filter { it.riskLevel.name != "KEEPER" }.map { it.id }.toSet()
-                    _uiState.update {
-                        it.copy(
-                            loading = false,
-                            items = items,
-                            selectedIds = defaultSelection,
-                            message = "Da tim thay ${items.size} corpse folder"
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    _uiState.update { it.copy(loading = false, message = error.message ?: "Scan corpse that bai") }
                 }
         }
     }

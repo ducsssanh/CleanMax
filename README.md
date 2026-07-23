@@ -8,11 +8,10 @@ CleanMax la Android cleaner demo cho bai tap cuoi mon, viet bang Kotlin va Jetpa
 - Permission Center: runtime media permission, all-files settings, SAF tree picker, an raw storage path khoi UI.
 - Analyzer: quet cay thu muc va sap xep file/thu muc theo dung luong.
 - SystemCleaner: nhan dien `.log`, `.tmp`, cache folder, thumbnail, empty folder; preview va confirm truoc khi xoa.
-- CorpseFinder demo: so sanh folder `Android/data` va `Android/media` voi package dang cai, gan risk level tu ClutterDB mau.
 - Deduplicator: group theo size, xac nhan trung bang SHA-256, mac dinh giu file moi nhat.
 - Squeezer: tim JPEG/PNG, nen batch theo quality, giu mot so EXIF JPEG, chi replace neu file moi nho hon.
 - Scheduler: WorkManager periodic scan-only, rang buoc charging/battery-not-low, notification ket qua.
-- AppCleaner/Hibernator optional: man hinh dieu huong toi App Info, Usage Access, Battery Optimization.
+- App cache: mo system Apps/Storage settings de user tu xoa cache ung dung; app khong tu xoa cache cua app khac.
 
 ## Build
 

@@ -25,11 +25,11 @@ import com.cleanmax.ui.CleanMaxTheme
 import com.cleanmax.ui.MainRoutes
 import com.cleanmax.ui.PermissionGate
 import com.cleanmax.ui.Route
+import com.cleanmax.ui.screens.AppCacheScreen
 import com.cleanmax.ui.screens.AnalyzerScreen
 import com.cleanmax.ui.screens.CleanerScreen
 import com.cleanmax.ui.screens.DashboardScreen
 import com.cleanmax.ui.screens.DuplicateScreen
-import com.cleanmax.ui.screens.ExtensionsScreen
 import com.cleanmax.ui.screens.PermissionScreen
 import com.cleanmax.ui.screens.SchedulerScreen
 import com.cleanmax.ui.screens.SqueezerScreen
@@ -100,8 +100,8 @@ private fun CleanMaxApp() {
             composable(Route.Scheduler.route) {
                 SchedulerScreen()
             }
-            composable(Route.Extensions.route) {
-                ExtensionsScreen()
+            composable(Route.AppCache.route) {
+                AppCacheScreen()
             }
         }
         PermissionGate()

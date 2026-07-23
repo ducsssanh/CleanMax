@@ -2,7 +2,6 @@ package com.cleanmax.core.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.cleanmax.core.model.ClutterRule
 import com.cleanmax.core.model.CleanupRule
 import com.cleanmax.core.model.OperationLog
 import com.cleanmax.core.model.OperationStatus
@@ -63,28 +62,6 @@ fun CleanupRule.toEntity(): CleanupRuleEntity = CleanupRuleEntity(
     name = name,
     pattern = pattern,
     reason = reason,
-    riskLevel = riskLevel.name
-)
-
-@Entity(tableName = "clutter_rules")
-data class ClutterRuleEntity(
-    @PrimaryKey val packageName: String,
-    val label: String,
-    val relativePath: String,
-    val riskLevel: String
-) {
-    fun toDomain(): ClutterRule = ClutterRule(
-        packageName = packageName,
-        label = label,
-        relativePath = relativePath,
-        riskLevel = RiskLevel.valueOf(riskLevel)
-    )
-}
-
-fun ClutterRule.toEntity(): ClutterRuleEntity = ClutterRuleEntity(
-    packageName = packageName,
-    label = label,
-    relativePath = relativePath,
     riskLevel = riskLevel.name
 )
 

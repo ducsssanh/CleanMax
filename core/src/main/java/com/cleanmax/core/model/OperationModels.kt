@@ -3,7 +3,6 @@ package com.cleanmax.core.model
 enum class OperationType {
     ANALYZE,
     CLEAN,
-    CORPSE_SCAN,
     DUPLICATE_SCAN,
     SQUEEZE,
     SCHEDULED_SCAN

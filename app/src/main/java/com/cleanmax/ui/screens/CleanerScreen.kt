@@ -17,7 +17,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleanmax.core.util.FileSizeFormatter
 import com.cleanmax.ui.AccessStatusPill
-import com.cleanmax.ui.ActionRow
 import com.cleanmax.ui.ScanItemRow
 import com.cleanmax.ui.ScreenFrame
 import com.cleanmax.viewmodel.CleanerViewModel
@@ -30,13 +29,12 @@ fun CleanerScreen(viewModel: CleanerViewModel = hiltViewModel()) {
 
     ScreenFrame(title = "Cleaner", loading = state.loading, message = state.message) {
         AccessStatusPill(state.accessLabel, state.canScan)
-        ActionRow(
-            primaryText = "System scan",
-            onPrimary = viewModel::scanSystemJunk,
-            secondaryText = "Corpse scan",
-            onSecondary = viewModel::scanCorpses,
+        Button(
+            onClick = viewModel::scanSystemJunk,
             enabled = !state.loading && state.canScan
-        )
+        ) {
+            Text("System scan")
+        }
         Button(
             onClick = { confirmDelete = true },
             enabled = selected.isNotEmpty() && !state.loading

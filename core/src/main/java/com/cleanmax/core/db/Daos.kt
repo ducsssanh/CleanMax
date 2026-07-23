@@ -34,21 +34,6 @@ interface CleanupRuleDao {
 }
 
 @Dao
-interface ClutterRuleDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(rules: List<ClutterRuleEntity>)
-
-    @Query("SELECT * FROM clutter_rules ORDER BY label")
-    suspend fun all(): List<ClutterRuleEntity>
-
-    @Query("SELECT * FROM clutter_rules WHERE packageName = :packageName LIMIT 1")
-    suspend fun find(packageName: String): ClutterRuleEntity?
-
-    @Query("SELECT COUNT(*) FROM clutter_rules")
-    suspend fun count(): Int
-}
-
-@Dao
 interface ScheduleConfigDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ScheduleConfigEntity)

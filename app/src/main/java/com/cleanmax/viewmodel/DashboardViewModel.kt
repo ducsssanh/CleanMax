@@ -35,7 +35,7 @@ class DashboardViewModel @Inject constructor(
             permissionState = permission,
             recentLogs = logs,
             totalBytes = logs.firstOrNull { it.type == OperationType.ANALYZE }?.affectedBytes ?: 0L,
-            cleanableBytes = logs.firstOrNull { it.type == OperationType.CLEAN || it.type == OperationType.CORPSE_SCAN }?.affectedBytes ?: 0L,
+            cleanableBytes = logs.firstOrNull { it.type == OperationType.CLEAN }?.affectedBytes ?: 0L,
             duplicateBytes = logs.firstOrNull { it.type == OperationType.DUPLICATE_SCAN }?.affectedBytes ?: 0L,
             squeezedBytes = logs.firstOrNull { it.type == OperationType.SQUEEZE }?.affectedBytes ?: 0L,
             actionMessage = message
@@ -44,7 +44,7 @@ class DashboardViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            DefaultSeedData.seedIfNeeded(database.cleanupRuleDao(), database.clutterRuleDao())
+            DefaultSeedData.seedIfNeeded(database.cleanupRuleDao())
         }
     }
 

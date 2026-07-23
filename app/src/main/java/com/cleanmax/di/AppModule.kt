@@ -9,7 +9,6 @@ import com.cleanmax.core.scanner.StandardFileGateway
 import com.cleanmax.core.settings.SettingsRepository
 import com.cleanmax.core.settings.StorageAccessRepository
 import com.cleanmax.feature.analyzer.StorageAnalyzer
-import com.cleanmax.feature.cleaner.CorpseFinder
 import com.cleanmax.feature.cleaner.SystemCleaner
 import com.cleanmax.feature.duplicate.DuplicateFinder
 import com.cleanmax.feature.scheduler.SchedulerRepository
@@ -64,13 +63,6 @@ object AppModule {
         fileGateway: FileGateway,
         operationLogger: OperationLogger
     ): SystemCleaner = SystemCleaner(database.cleanupRuleDao(), fileGateway, operationLogger)
-
-    @Provides
-    fun provideCorpseFinder(
-        @ApplicationContext context: Context,
-        database: CleanMaxDatabase,
-        operationLogger: OperationLogger
-    ): CorpseFinder = CorpseFinder(context, database.clutterRuleDao(), operationLogger)
 
     @Provides
     fun provideDuplicateFinder(fileGateway: FileGateway, operationLogger: OperationLogger): DuplicateFinder =

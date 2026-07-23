@@ -27,7 +27,7 @@ class CleanMaxScanWorker(
     override suspend fun doWork(): Result {
         return runCatching {
             val db = CleanMaxDatabase.getInstance(applicationContext)
-            DefaultSeedData.seedIfNeeded(db.cleanupRuleDao(), db.clutterRuleDao())
+            DefaultSeedData.seedIfNeeded(db.cleanupRuleDao())
             val logger = OperationLogger(db.operationLogDao())
             val cleaner = SystemCleaner(db.cleanupRuleDao(), StandardFileGateway(), logger)
             val matches = cleaner.scan(DefaultRoots.downloads().absolutePath)

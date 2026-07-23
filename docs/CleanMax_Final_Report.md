@@ -13,7 +13,7 @@
 
 ## Tóm tắt
 
-CleanMax là ứng dụng Android Cleaner được xây dựng bằng Kotlin và Jetpack Compose, hướng tới bài toán phân tích và tối ưu dung lượng lưu trữ trên thiết bị Android. Ứng dụng tập trung vào các nhóm chức năng chính: phân tích cây thư mục, phát hiện file rác hệ thống, nhận diện dữ liệu còn sót sau khi gỡ ứng dụng, tìm file trùng lặp bằng hàm băm, nén ảnh JPEG/PNG, lập lịch quét nền bằng WorkManager và ghi nhận lịch sử thao tác vào Room Database.
+CleanMax là ứng dụng Android Cleaner được xây dựng bằng Kotlin và Jetpack Compose, hướng tới bài toán phân tích và tối ưu dung lượng lưu trữ trên thiết bị Android. Ứng dụng tập trung vào các nhóm chức năng chính: phân tích cây thư mục, phát hiện file rác hệ thống trong shared storage, tìm file trùng lặp bằng hàm băm, nén ảnh JPEG/PNG, lập lịch quét nền bằng WorkManager và ghi nhận lịch sử thao tác vào Room Database.
 
 Điểm quan trọng của dự án là xử lý đúng mô hình quyền của Android hiện đại. Từ Android 10 trở đi, đặc biệt Android 11 trở lên, quyền truy cập file bị giới hạn mạnh bởi scoped storage. Vì vậy CleanMax không giả định rằng ứng dụng có thể đọc mọi vùng nhớ riêng tư của ứng dụng khác. Thay vào đó, hệ thống xây dựng abstraction `StorageScope` để biểu diễn phạm vi quét thực tế: toàn bộ shared storage khi được cấp All files access, media-only mode khi chỉ có quyền media, hoặc SAF tree khi người dùng chọn thư mục nâng cao. UI không hiển thị đường dẫn thô phức tạp như `/storage/emulated/0`, mà chỉ hiển thị trạng thái thân thiện như `Full device scan`, `Limited media scan` hoặc `Enable full scan`.
 
@@ -51,9 +51,7 @@ Thiết bị Android sau một thời gian sử dụng thường phát sinh nhi�
 - Thư mục cache, thumbnail, backup tạm.
 - File tải xuống hoặc media bị trùng lặp.
 - Ảnh có kích thước lớn nhưng chưa được nén tối ưu.
-- Dữ liệu ứng dụng còn sót lại sau khi gỡ cài đặt, đặc biệt ở các vùng shared storage như `Android/data` hoặc `Android/media`.
-
-Bản kế hoạch ban đầu của đề tài mô tả một Android Cleaner có nhiều công cụ: `CorpseFinder`, `SystemCleaner`, `AppCleaner`, `Deduplicator`, `Analyzer`, `Squeezer`, `Scheduler` và `Hibernator`. Trong implementation hiện tại, CleanMax hiện thực hóa các phần cốt lõi phù hợp với quyền truy cập của một ứng dụng Android thông thường: scan shared storage, nhận diện rác theo rule, tìm file trùng lặp, nén ảnh, lập lịch scan-only, dashboard thống kê, onboarding quyền, và module dev-only để sinh dữ liệu test.
+Bản kế hoạch ban đầu của đề tài mô tả một Android Cleaner có nhiều công cụ. Trong implementation hiện tại, CleanMax tập trung vào các phần cốt lõi phù hợp với quyền truy cập của một ứng dụng Android thông thường: scan shared storage, nhận diện rác theo rule, tìm file trùng lặp, nén ảnh, lập lịch scan-only, chuyển hướng dọn app cache qua system settings, dashboard thống kê, onboarding quyền, và module dev-only để sinh dữ liệu test.
 
 ### 1.2 Mục tiêu sản phẩm
 
@@ -94,11 +92,10 @@ Từ góc nhìn kỹ thuật, dự án đặt ra các yêu cầu:
 | Permission Center | Hoàn thành | Hiển thị trạng thái storage/media/notification/SAF, cung cấp CTA cấp quyền. |
 | Analyzer | Hoàn thành | Quét đệ quy cây thư mục, tính size file/folder, sort giảm dần, hỗ trợ xóa mục đã chọn. |
 | SystemCleaner | Hoàn thành | Match file rác bằng regex rule trong Room, phát hiện folder rỗng, xóa có confirm. |
-| CorpseFinder | Hoàn thành mức demo | So sánh thư mục package trong `Android/data` và `Android/media` với package đã cài. |
 | Duplicate Finder | Hoàn thành | Group theo size, xác nhận bằng SHA-256, giữ file mới nhất, xóa bản sao. |
 | Squeezer | Hoàn thành | Tìm JPEG/PNG, decode bitmap, giảm kích thước lớn, nén theo quality, preserve EXIF cho JPEG. |
 | Scheduler | Hoàn thành mức scan-only | WorkManager periodic worker scan Downloads và gửi notification nếu có quyền. |
-| AppCleaner/Hibernator | Mức điều hướng demo | Màn hình extension hướng người dùng tới App Info/Usage Access/Battery Optimization. |
+| App cache | Hoàn thành mức manual handoff | Mở màn hình Apps/Storage settings để user tự xóa cache; app không tự xóa cache private của app khác. |
 | Dev demo data | Hoàn thành debug-only | Module `feature-devtools` sinh dữ liệu test dưới shared storage. |
 | Release hardening | Hoàn thành cơ bản | `minifyEnabled`, `shrinkResources`, release no-op devtools binding. |
 
@@ -106,10 +103,6 @@ Từ góc nhìn kỹ thuật, dự án đặt ra các yêu cầu:
 
 Một số ý tưởng trong bản kế hoạch ban đầu chưa triển khai đầy đủ vì yêu cầu đặc quyền cao hoặc cần thêm thời gian:
 
-- Root shell hoặc Shizuku để xóa vùng `/data/data`, Dalvik cache hoặc private sandbox.
-- Accessibility Service để tự động thao tác Clear Cache trong App Info.
-- StorageStatsManager để đo dung lượng từng app ở private storage.
-- ClutterDB lớn với hàng nghìn package thực tế.
 - SAF DocumentFile full implementation cho scan/xóa mọi tree URI.
 - UI preview ảnh nâng cao bằng Coil.
 - Telemetry hoặc benchmark scan trên thiết bị thật nhiều hãng.
@@ -132,7 +125,7 @@ CleanMax sử dụng `MANAGE_EXTERNAL_STORAGE` vì bài toán cleaner/file-manag
 
 ### 3.2 Giới hạn về private app data
 
-Các vùng như `/data/data/<package>` hoặc `/data/user/0/<package>` là sandbox riêng của từng app. Một app bình thường không thể đọc/xóa trực tiếp các vùng này nếu không có root, system privilege hoặc cơ chế trung gian được user cấp quyền đặc biệt. Vì vậy CleanMax chỉ cam kết quét shared storage hợp pháp. Màn AppCleaner/Hibernator hiện tại được thiết kế như extension hướng dẫn người dùng mở setting hệ thống, không tự ý can thiệp vào app khác.
+Các vùng như `/data/data/<package>` hoặc `/data/user/0/<package>` là sandbox riêng của từng app. Một app bình thường không thể đọc/xóa trực tiếp các vùng này nếu không có quyền hệ thống. Vì vậy CleanMax chỉ cam kết quét shared storage hợp pháp, không yêu cầu quyền thống kê ứng dụng, không liệt kê toàn bộ package đã cài và không triển khai cơ chế can thiệp vào tài nguyên của ứng dụng khác.
 
 ### 3.3 Lập lịch nền
 
@@ -188,7 +181,7 @@ Vai trò từng module:
 | `app` | Entry point Android, Compose UI, Navigation, ViewModel, Hilt binding. |
 | `core` | Domain models, Room database, DataStore settings, scanner, file gateway, operation logging. |
 | `feature-analyzer` | Logic scan dung lượng file/folder và xóa item được chọn. |
-| `feature-cleaner` | SystemCleaner và CorpseFinder. |
+| `feature-cleaner` | SystemCleaner rule engine. |
 | `feature-duplicate` | Tìm và xóa file trùng lặp bằng size + SHA-256. |
 | `feature-squeezer` | Tìm ảnh, nén ảnh, preserve EXIF. |
 | `feature-scheduler` | WorkManager repository và worker scan-only. |
@@ -207,7 +200,7 @@ Vai trò từng module:
     │                     │                     │
 ┌───▼───────────┐ ┌───────▼──────────┐ ┌────────▼─────────┐
 │ feature-      │ │ feature-cleaner  │ │ feature-         │
-│ analyzer      │ │ System/Corpse    │ │ duplicate        │
+│ analyzer      │ │ SystemCleaner    │ │ duplicate        │
 └──────┬────────┘ └────────┬─────────┘ └────────┬─────────┘
        │                   │                    │
        │          ┌────────▼─────────┐          │
@@ -331,10 +324,9 @@ Database `cleanmax.db` gồm 4 bảng:
 |---|---|---|
 | `operation_logs` | `OperationLogEntity` | Lưu lịch sử scan/xóa/nén/scheduler. |
 | `cleanup_rules` | `CleanupRuleEntity` | Rule nhận diện file rác. |
-| `clutter_rules` | `ClutterRuleEntity` | Rule nhận diện dữ liệu app còn sót. |
 | `schedule_config` | `ScheduleConfigEntity` | Cấu hình WorkManager periodic scan. |
 
-Database version hiện tại là 1, `exportSchema = false`. Trong giai đoạn production thật, nên bật export schema và viết migration thay vì phụ thuộc destructive migration.
+Database version hiện tại là 2, `exportSchema = false`. Bản này dùng destructive migration để loại bỏ schema cũ khi cấu trúc bảng thay đổi trong giai đoạn demo. Trong giai đoạn production thật, nên bật export schema và viết migration tường minh.
 
 ### 7.2 Operation logs
 
@@ -355,7 +347,6 @@ Dashboard đọc `operationLogger.observeRecent(8)` để hiển thị lịch s�
 
 - `ANALYZE`
 - `CLEAN`
-- `CORPSE_SCAN`
 - `DUPLICATE_SCAN`
 - `SQUEEZE`
 - `SCHEDULED_SCAN`
@@ -380,19 +371,6 @@ Seed rule mặc định:
 | Temporary files | `.*\.(tmp|temp|bak)$` | File tạm hoặc backup cũ. |
 | Cache folders | `.*/cache(/.*)?$` | Thư mục cache có thể tạo lại. |
 | Thumbnails | `.*(\.thumbnails|thumbs?|thumbnail).*` | Thumbnail cache. |
-
-### 7.4 ClutterRule
-
-`ClutterRule` phục vụ CorpseFinder:
-
-| Field | Ý nghĩa |
-|---|---|
-| `packageName` | Package app, ví dụ `com.facebook.katana`. |
-| `label` | Tên hiển thị. |
-| `relativePath` | Đường dẫn tương đối trong shared storage. |
-| `riskLevel` | Mức rủi ro khi xóa. |
-
-Bản demo seed một số package phổ biến như Facebook, Instagram, Spotify, PUBG Mobile và TikTok. Trong production thật, bảng này có thể mở rộng thành ClutterDB lớn hơn.
 
 ### 7.5 DataStore Preferences
 
@@ -437,8 +415,7 @@ Các route chính:
 | `duplicate` | Duplicate Finder |
 | `squeezer` | Image Squeezer |
 | `scheduler` | Scheduler |
-| `extensions` | AppCleaner/Hibernator demo |
-
+| `app-cache` | App cache settings handoff |
 Bottom navigation chỉ chứa 5 tab chính:
 
 ```text
@@ -452,10 +429,10 @@ Tab Home có logic riêng: nếu đang ở màn khác thì `popBackStack` về `
 `DashboardViewModel` gọi:
 
 ```kotlin
-DefaultSeedData.seedIfNeeded(database.cleanupRuleDao(), database.clutterRuleDao())
+DefaultSeedData.seedIfNeeded(database.cleanupRuleDao())
 ```
 
-Điều này đảm bảo app có cleanup rules và clutter rules ngay cả sau fresh install.
+Điều này đảm bảo app có cleanup rules ngay cả sau fresh install.
 
 ## 9. Phân tích từng module chức năng
 
@@ -562,37 +539,6 @@ Tương tự Analyzer, `SystemCleaner.delete(items)` dùng `FileGateway`. Kết 
 
 - `SUCCESS` nếu xóa đủ.
 - `PARTIAL` nếu chỉ xóa được một phần.
-
-## 9.3 CorpseFinder
-
-### Mục tiêu
-
-CorpseFinder phát hiện dữ liệu shared storage còn sót sau khi app đã gỡ khỏi máy.
-
-### Class chính
-
-- `CorpseFinder`
-- `ClutterRuleDao`
-- `PackageManager`
-
-### Thuật toán
-
-1. Lấy danh sách package đang cài bằng `PackageManager.getInstalledPackages`.
-2. Load `ClutterRule` từ Room.
-3. Xác định candidate roots:
-   - `<storageRoot>/Android/data`
-   - `<storageRoot>/Android/media`
-4. Liệt kê thư mục con.
-5. Chỉ xét thư mục có tên giống package, tức có chứa dấu `.`.
-6. Nếu tên thư mục không nằm trong installed packages, coi là corpse.
-7. Gán reason:
-   - Nếu có rule: dữ liệu còn sót của app có label tương ứng.
-   - Nếu không có rule: thư mục package không còn app cài đặt.
-8. Tính dung lượng thư mục và sort giảm dần.
-
-### Giới hạn
-
-Trên Android mới, `Android/data` có thể bị hạn chế tùy device và target SDK. Nếu scope hiện tại không hỗ trợ, module log message rằng vùng này bị giới hạn thay vì crash. Đây là thiết kế đúng về mặt trải nghiệm vì Android có thể từ chối access trên một số thiết bị.
 
 ## 9.4 Duplicate Finder
 
@@ -758,7 +704,7 @@ Dashboard là trung tâm quan sát:
 
 - Hiển thị trạng thái storage access.
 - Hiển thị dung lượng từ log gần nhất của từng feature.
-- Điều hướng tới Permission Center, Scheduler, AppCleaner/Hibernator.
+- Điều hướng tới Permission Center, Scheduler và App cache.
 - Trong debug build, hiển thị panel Developer data.
 
 `DashboardViewModel` combine 3 flow:
@@ -771,19 +717,14 @@ actionMessage
 
 Kết quả là `DashboardUiState` dùng trực tiếp bởi Compose.
 
-## 9.8 AppCleaner và Hibernator
+## 9.8 App cache settings handoff
 
-Trong bản kế hoạch, AppCleaner/Hibernator là hướng tối ưu app cache, RAM và pin. Bản hiện tại triển khai mức extension/demo:
+Android không cho ứng dụng thông thường tự xóa cache private của ứng dụng khác, kể cả khi app có All files access. Vì vậy CleanMax không triển khai RAM/cache cleaner kiểu can thiệp trực tiếp. Màn App cache chỉ mở các màn hình hệ thống:
 
-- Mở App Info để user thao tác thủ công.
-- Mở Usage Access để user cấp quyền thống kê sử dụng.
-- Mở Battery Optimization để user cấu hình hạn chế nền.
+- Apps settings để user chọn ứng dụng và tự xóa cache.
+- Storage settings để user xem quản lý dung lượng chung của Android.
 
-Lý do chưa tự động hóa hoàn toàn:
-
-- Xóa cache app khác bị Android hạn chế mạnh.
-- Accessibility automation cần thiết kế policy và consent rõ ràng.
-- Force-stop/hibernate app khác có thể ảnh hưởng trải nghiệm và vi phạm policy nếu tự động.
+Thiết kế này giữ lại luồng hỗ trợ dọn cache thủ công nhưng không yêu cầu `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, root, quyền hệ thống hay automation.
 
 ## 10. Thiết kế UI/UX
 
@@ -1011,7 +952,8 @@ Kỳ vọng: không có output.
 6. Chạy Cleaner: phải thấy `.log`, `.tmp`, `.temp`, `.bak`, cache, thumbnail và empty folder.
 7. Chạy Duplicate: phải thấy group gồm 3 file `report-*`.
 8. Chạy Squeezer: phải thấy ảnh JPEG/PNG demo.
-9. Bấm `Clear demo data`, scan lại để xác nhận dữ liệu demo đã mất.
+9. Mở App cache: phải chuyển được sang system Apps/Storage settings.
+10. Bấm `Clear demo data`, scan lại để xác nhận dữ liệu demo đã mất.
 
 ### 13.5 Tiêu chí đánh giá chức năng
 
@@ -1023,6 +965,7 @@ Kỳ vọng: không có output.
 | Duplicate | Chỉ group file trùng nội dung thật, không chỉ trùng tên. |
 | Squeezer | Chỉ replace nếu file nén nhỏ hơn, không mất EXIF quan trọng của JPEG. |
 | Scheduler | Lưu config, enqueue unique periodic work, gửi notification khi có quyền. |
+| App cache | Chỉ chuyển hướng sang system settings, không tự xóa cache app khác. |
 | Release | Không chứa debug data seeder. |
 
 ## 14. An toàn dữ liệu và bảo mật
@@ -1046,7 +989,6 @@ CleanMax áp dụng các nguyên tắc:
 | App crash khi thiếu quyền | `StoragePermissionState` disable action hoặc limited mode. |
 | Scan lâu trên storage lớn | Coroutine IO, giới hạn Squeezer 200 ảnh, future work thêm pagination/cancel UI. |
 | Release chứa code dev | Tách `feature-devtools`, release no-op binding, R8 verify. |
-| Android/data bị chặn | Log trạng thái restricted thay vì crash. |
 | Nén ảnh làm tăng size | Chỉ replace nếu temp file nhỏ hơn ảnh gốc. |
 
 ### 14.3 Vấn đề Play Store
@@ -1059,13 +1001,9 @@ CleanMax áp dụng các nguyên tắc:
 
 `StorageScope.SafTree` hiện được lưu và phản ánh trạng thái quyền, nhưng nhiều feature chưa scan/xóa bằng `DocumentFile`. Đây là điểm cần làm nếu muốn hỗ trợ folder picker đầy đủ trên Android bị hạn chế File API.
 
-### 15.2 CorpseFinder phụ thuộc khả năng đọc Android/data
-
-Một số thiết bị/phiên bản Android hạn chế truy cập `Android/data`, kể cả với File API. Module hiện xử lý bằng cách trả empty/log fail khi scope không hỗ trợ. Để production mạnh hơn, cần thêm SAF flow cho `Android/data` hoặc giải pháp Shizuku/root nếu được user chủ động bật.
-
 ### 15.3 Rule database còn nhỏ
 
-`CleanupRule` và `ClutterRule` hiện là seed demo. Production cần:
+`CleanupRule` hiện là seed demo. Production cần:
 
 - Rule versioning.
 - Rule update mechanism.
@@ -1119,25 +1057,7 @@ Sau một số ngày hoặc khi user xác nhận, app mới xóa vĩnh viễn.
 - Dùng MediaStore date modified cho media.
 - Dùng paging trong UI để render danh sách lớn.
 
-### 16.4 ClutterDB thực tế
-
-Mở rộng `clutter_rules` thành database versioned:
-
-- Nhiều package phổ biến.
-- Pattern nhiều đường dẫn cho mỗi app.
-- Risk score theo loại dữ liệu.
-- User feedback để cập nhật rule.
-
-### 16.5 AppCleaner/Hibernator nâng cao
-
-Có thể bổ sung:
-
-- UsageStatsManager để gợi ý app ít dùng.
-- Shortcut tới app-specific storage settings.
-- Accessibility Service tùy chọn với consent rõ ràng.
-- Shizuku integration cho user nâng cao.
-
-### 16.6 Test automation
+### 16.4 Test automation
 
 Nên bổ sung:
 
@@ -1151,7 +1071,7 @@ Nên bổ sung:
 
 CleanMax đã hiện thực hóa một Android Cleaner có cấu trúc module rõ ràng, phù hợp với ràng buộc Android hiện đại và đủ khả năng demo các luồng chính: phân tích dung lượng, phát hiện file rác, tìm file trùng lặp, nén ảnh, lập lịch scan và ghi log. Điểm mạnh của dự án nằm ở cách tách core infrastructure khỏi feature module, dùng `StorageScope` để mô hình hóa quyền truy cập, và tách dev-only data seeding khỏi release APK.
 
-So với bản kế hoạch ban đầu, phiên bản hiện tại tập trung vào các chức năng khả thi với quyền của app thông thường và APK sideload. Các phần cần quyền đặc biệt như root, Shizuku, Accessibility automation hoặc scan private app data được ghi nhận là hướng mở rộng thay vì triển khai vội. Đây là lựa chọn hợp lý về mặt an toàn dữ liệu, độ ổn định và tính trung thực kỹ thuật.
+So với bản kế hoạch ban đầu, phiên bản hiện tại tập trung vào các chức năng khả thi với quyền của app thông thường và APK sideload. Các phần cần quyền đặc biệt hoặc có khả năng can thiệp sâu vào ứng dụng khác được loại khỏi phạm vi để giữ thiết kế gọn hơn, an toàn dữ liệu hơn và trung thực hơn với ràng buộc Android hiện đại.
 
 Với các bước tiếp theo như SAF gateway đầy đủ, quarantine delete, rule database lớn hơn, benchmark hiệu năng và release signing, CleanMax có thể phát triển từ demo cuối kỳ thành một ứng dụng utility thực tế hơn.
 
@@ -1171,7 +1091,6 @@ Với các bước tiếp theo như SAF gateway đầy đủ, quarantine delete,
 | `core/src/main/java/com/cleanmax/core/db/*` | Room database, DAO, entity. |
 | `feature-analyzer/.../StorageAnalyzer.kt` | Analyzer. |
 | `feature-cleaner/.../SystemCleaner.kt` | Cleaner rule engine. |
-| `feature-cleaner/.../CorpseFinder.kt` | Corpse detection. |
 | `feature-duplicate/.../DuplicateFinder.kt` | Duplicate detection. |
 | `feature-squeezer/.../ImageSqueezer.kt` | Image compression. |
 | `feature-scheduler/.../CleanMaxScanWorker.kt` | WorkManager worker. |
@@ -1206,6 +1125,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 [ ] Cleaner tìm thấy log/tmp/cache/thumbnail/empty folder
 [ ] Duplicate tìm thấy 3 report files giống nhau
 [ ] Squeezer tìm thấy ảnh demo
+[ ] App cache mở system settings, không tự xóa cache app khác
 [ ] Clear demo data xóa sạch dữ liệu demo
 [ ] Release APK không có devtools strings/classes
 ```

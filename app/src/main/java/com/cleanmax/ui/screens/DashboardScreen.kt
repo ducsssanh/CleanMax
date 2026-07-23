@@ -140,11 +140,11 @@ fun DashboardScreen(
             }
             item {
                 ToolTile(
-                    label = "AppCleaner / Hibernator",
-                    value = "Optional demo",
+                    label = "App cache",
+                    value = "Manual system cleanup",
                     icon = Icons.Default.Settings,
                     accent = MaterialTheme.colorScheme.tertiary,
-                    onClick = { onNavigate(Route.Extensions.route) }
+                    onClick = { onNavigate(Route.AppCache.route) }
                 )
             }
             item {

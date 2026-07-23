@@ -22,7 +22,7 @@ sealed class Route(
     data object Duplicate : Route("duplicate", "Duplicate", Icons.Default.ContentCopy)
     data object Squeezer : Route("squeezer", "Squeezer", Icons.Default.Image)
     data object Scheduler : Route("scheduler", "Scheduler", Icons.Default.Schedule)
-    data object Extensions : Route("extensions", "Extensions", Icons.Default.Settings)
+    data object AppCache : Route("app-cache", "App cache", Icons.Default.Settings)
 }
 
 val MainRoutes = listOf(
